@@ -33,19 +33,37 @@ type fakeSHome struct {
 	fan      map[string]any
 	commands []string
 
-	// gate, if set, holds the heater all_state answer until it is closed;
-	// atGate gets a signal when that request arrives.
+	lightPolls int // light all_state requests
+
+	// gate, if set, holds every request whose path contains gateOn until it
+	// is closed; atGate gets a signal when such a request arrives. The answer
+	// is made when the request arrives, so it arrives late with the state of
+	// that moment, like a slow real answer.
 	gate, atGate chan struct{}
+	gateOn       string
 }
 
 func (f *fakeSHome) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if f.gate != nil && strings.HasSuffix(r.URL.Path, "/device/boiler/bl/all_state") {
-		select {
-		case f.atGate <- struct{}{}:
-		default:
-		}
-		<-f.gate
+	f.mu.Lock()
+	gate, atGate := f.gate, f.atGate
+	held := gate != nil && strings.Contains(r.URL.Path, f.gateOn)
+	f.mu.Unlock()
+	if !held {
+		f.serve(w, r)
+		return
 	}
+	rec := httptest.NewRecorder()
+	f.serve(rec, r)
+	select {
+	case atGate <- struct{}{}:
+	default:
+	}
+	<-gate
+	w.WriteHeader(rec.Code)
+	_, _ = w.Write(rec.Body.Bytes())
+}
+
+func (f *fakeSHome) serve(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	reply := func(v any) { _ = json.NewEncoder(w).Encode(v) }
@@ -75,6 +93,9 @@ func (f *fakeSHome) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			map[string]any{"id": "vf01", "location": "주방"},
 		}})
 	case path == "device/light/all_state", path == "device/light/01/state":
+		if path == "device/light/all_state" {
+			f.lightPolls++
+		}
 		reply(rows(f.light))
 	case path == "device/boiler/bl/all_state", path == "device/boiler/bl/01/state":
 		reply(rows(f.heater))
@@ -328,10 +349,7 @@ func TestFanCommandReadsDeviceFirst(t *testing.T) {
 
 func TestFirstPollPublishesAllAtOnce(t *testing.T) {
 	f, c := newFake(t)
-	f.gate, f.atGate = make(chan struct{}), make(chan struct{}, 1)
-	// 실패해도 붙잡아 둔 요청을 풀어야 가짜 서버가 닫힌다
-	var release sync.Once
-	open := func() { release.Do(func() { close(f.gate) }) }
+	open := holdRequests(f, "/device/boiler/bl/all_state")
 	defer open()
 	hub := device.NewHub()
 	a := &Adapter{C: c, Hub: hub, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Poll: time.Hour}
@@ -351,6 +369,171 @@ func TestFirstPollPublishesAllAtOnce(t *testing.T) {
 	}
 	open()
 	waitFor(t, ctx, func() bool { return len(hub.List()) == 3 })
+}
+
+// holdRequests makes the fake hold requests whose path contains part until
+// the returned func is called. Call it in a defer too: held requests must be
+// let go for the fake server to close.
+func holdRequests(f *fakeSHome, part string) func() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	gate := make(chan struct{})
+	f.gate, f.atGate, f.gateOn = gate, make(chan struct{}, 1), part
+	var once sync.Once
+	return func() { once.Do(func() { close(gate) }) }
+}
+
+func (f *fakeSHome) lightPollCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.lightPolls
+}
+
+func TestLatePollDoesNotUndoCommand(t *testing.T) {
+	f, c := newFake(t)
+	hub, ctx, _ := startAdapter(t, c, time.Hour)
+	yes := true
+
+	// 폴링이 조명 상태를 요청했는데(꺼짐) 응답이 늦다. 그 사이에 "켜 줘"가 끝났다.
+	// 늦게 온 꺼짐 응답이 방금 확인한 켜짐을 덮으면 화면이 잠깐 꺼짐으로 돌아간다.
+	open := holdRequests(f, "/device/light/all_state")
+	defer open()
+	polls := f.lightPollCount()
+	if err := hub.Command("heater-01", device.Command{On: &yes}); err != nil { // 끝나면 폴링을 깨운다
+		t.Fatal(err)
+	}
+	select {
+	case <-f.atGate:
+	case <-ctx.Done():
+		t.Fatal("poll never asked for lights")
+	}
+	if err := hub.Command("light-01", device.Command{On: &yes}); err != nil {
+		t.Fatal(err)
+	}
+	settle(t, ctx, hub, "light-01", func(d device.Device) bool { return d.State.On })
+	seen := watch(t, hub, "light-01")
+	open()
+	// 늦은 응답을 받은 폴링이 끝나고 다음 폴링이 시작될 때까지 기다린다.
+	waitFor(t, ctx, func() bool { return f.lightPollCount() >= polls+2 })
+	for _, d := range seen() {
+		if !d.State.On {
+			t.Fatalf("a late poll answer turned the light back off: %+v", d)
+		}
+	}
+}
+
+// watch records every state the hub publishes for one device.
+func watch(t *testing.T, hub *device.Hub, id string) func() []device.Device {
+	t.Helper()
+	ch, cancel := hub.Subscribe()
+	t.Cleanup(cancel)
+	var mu sync.Mutex
+	var seen []device.Device
+	go func() {
+		for d := range ch {
+			if d.ID == id {
+				mu.Lock()
+				seen = append(seen, d)
+				mu.Unlock()
+			}
+		}
+	}()
+	return func() []device.Device {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(seen)
+	}
+}
+
+func TestQueuedCommandKeepsLatestState(t *testing.T) {
+	f, c := newFake(t)
+	hub, ctx, _ := startAdapter(t, c, time.Hour)
+	open := holdRequests(f, "/device/light/01/power/")
+	defer open()
+	yes, no := true, false
+
+	// 켜기를 보냈는데 월패드 반영이 늦다(실제로 약 8초). 그 사이에 끄기를 눌렀다.
+	if err := hub.Command("light-01", device.Command{On: &yes}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-f.atGate:
+	case <-ctx.Done():
+		t.Fatal("light command never sent")
+	}
+	seen := watch(t, hub, "light-01")
+	if err := hub.Command("light-01", device.Command{On: &no}); err != nil {
+		t.Fatal(err)
+	}
+	open()
+	settle(t, ctx, hub, "light-01", func(d device.Device) bool { return !d.State.On })
+
+	// 켜기가 끝났을 때 '켜짐'으로 잠깐 되돌아가면 안 된다. 끄기를 누른 뒤로는 계속 꺼짐이어야 한다.
+	for _, d := range seen() {
+		if d.State.On {
+			t.Fatalf("hub showed on after off was pressed: %+v", d)
+		}
+	}
+	// 순서대로 보낸다. 끄기가 먼저 나가면 마지막이 켜짐으로 남는다.
+	want := []string{"device/light/01/power/1", "device/light/01/power/0"}
+	if got := f.sent(); !slices.Equal(got, want) {
+		t.Fatalf("sent %v, want %v", got, want)
+	}
+}
+
+func TestQueuedCommandsAreMerged(t *testing.T) {
+	f, c := newFake(t)
+	hub, ctx, _ := startAdapter(t, c, time.Hour)
+	open := holdRequests(f, "/device/light/01/power/")
+	defer open()
+	yes, no := true, false
+
+	// 켜기가 반영되기 전에 끄기, 켜기를 연달아 눌렀다. 기다리는 두 명령은 마지막 것(켜기)으로 합쳐지고,
+	// 첫 켜기가 확인된 뒤에는 이미 켜져 있으니 보내지 않는다.
+	if err := hub.Command("light-01", device.Command{On: &yes}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-f.atGate:
+	case <-ctx.Done():
+		t.Fatal("light command never sent")
+	}
+	for _, on := range []*bool{&no, &yes} {
+		if err := hub.Command("light-01", device.Command{On: on}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if d, _ := hub.Get("light-01"); !d.State.On || !d.Pending {
+		t.Fatalf("hub shows %+v, want on and pending", d)
+	}
+	open()
+	settle(t, ctx, hub, "light-01", func(d device.Device) bool { return d.State.On })
+	time.Sleep(time.Second) // 남은 명령이 있다면 이 사이에 나간다(조명은 읽지 않고 바로 보낸다)
+	if got := f.sent(); !slices.Equal(got, []string{"device/light/01/power/1"}) {
+		t.Fatalf("sent %v, want one power/1", got)
+	}
+}
+
+func TestMergeCommand(t *testing.T) {
+	yes, no, t24 := true, false, 24.0
+	cases := []struct {
+		name     string
+		old, cmd device.Command
+		want     device.Command
+	}{
+		{"light last wins", device.Command{On: &yes}, device.Command{On: &no}, device.Command{On: &no}},
+		{"heater keeps both", device.Command{On: &yes}, device.Command{Target: &t24}, device.Command{On: &yes, Target: &t24}},
+		{"fan off drops speed", device.Command{Speed: device.SpeedHigh}, device.Command{On: &no}, device.Command{On: &no}},
+		{"fan speed turns on", device.Command{On: &no}, device.Command{Speed: device.SpeedLow}, device.Command{Speed: device.SpeedLow}},
+	}
+	for _, c := range cases {
+		got := mergeCommand(c.old, c.cmd)
+		g, _ := json.Marshal(got)
+		w, _ := json.Marshal(c.want)
+		if string(g) != string(w) {
+			t.Errorf("%s: got %s, want %s", c.name, g, w)
+		}
+	}
 }
 
 func waitFor(t *testing.T, ctx context.Context, ok func() bool) {

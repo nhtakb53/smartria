@@ -4,11 +4,12 @@ Jetson을 집으로 옮긴 뒤 한 번 하면 된다. "OK Google, 거실 불 켜
 
 ## 지금 상태 (2026-12-02)
 
-- Jetson에서 두 가지가 부팅할 때 자동으로 켜진다.
+- Jetson은 집 LAN(172.30.1.33, ipTIME 아래 유선)에 있다. 세 가지가 부팅할 때 자동으로 켜진다.
   - `smartria` 서버(systemd): sHome과 연결해 조명 8, 난방 4, 환기 1을 관리한다.
   - `smartria-matter-bridge` 컨테이너(Docker, `restart: unless-stopped`): 이 기기들을 Matter로 노출한다.
-- 설치 전 시험에서 Matter 명령으로 실제 조명이 켜지고 꺼지는 것까지 확인했다(켜기 7.7초, 끄기 9.1초).
-- 브리지는 아직 아무 컨트롤러에도 등록되지 않았다.
+  - `smartria-neighbor`(systemd): KT 공유기가 IPv6 멀티캐스트를 막아서 Nest Hub와의 IPv6를 대신 이어 준다. 아래 "smartria-neighbor".
+- 2026-12-02 19:01 Google Home에 등록했다. 앱과 음성으로 조명 제어를 확인했다.
+- 재부팅하면 약 2분 안에 Nest Hub가 다시 붙는다(실측 22:27 재부팅 → 22:29 구독).
 
 ## 페어링 정보
 
@@ -48,8 +49,24 @@ Mac의 `~/.config/smartria/matter-pairing.txt`, Jetson의 `~/smartria/matter-bri
 |---|---|
 | Google Home이 기기를 못 찾음 | 폰과 Jetson이 같은 네트워크인지, Jetson에서 `docker logs smartria-matter-bridge` |
 | "인증되지 않은 기기"로 등록 거부 | 1번 Developer Console 등록 |
+| 등록은 됐는데 기기가 모두 오프라인 | IPv6가 Nest Hub까지 안 가는 경우가 많다. Jetson에서 `ip -6 neigh show dev eth0`에 Nest Hub가 `FAILED`면 공유기가 IPv6 멀티캐스트를 막는 것이다. `systemctl status smartria-neighbor`, `journalctl -u smartria-neighbor -n 20`으로 Nest Hub를 찾았는지 본다. 자세한 원인은 `docs/research/08-home-network.md` |
 | 등록은 됐는데 제어가 안 됨 | Jetson에서 `systemctl status smartria`, `journalctl -u smartria -n 50` |
 | "sHome이 로그인을 거절했다" 로그, 기기가 모두 연결 끊김 | sHome이 로그인을 한 번이라도 거절하면 서버는 잠금이 늘지 않게 sHome 연결을 스스로 멈춘다(다시 시도하지 않음). sHome 앱에서 계정과 비밀번호를 확인하고 `~/.config/smartria/smartria.env`를 고친 뒤 `sudo systemctl restart smartria`. 네트워크 오류는 알아서 다시 시도한다 |
 | 처음부터 다시 등록 | Google Home에서 브리지 삭제 → Jetson에서 `cd ~/smartria/matter-bridge && ~/smartria/bin/docker-compose down && rm -rf data/smartria-bridge && ~/smartria/bin/docker-compose --env-file ~/.config/smartria/smartria.env up -d --no-build` |
+
+## smartria-neighbor
+
+이 집의 KT 공유기는 IPv6 유니캐스트는 넘기지만 멀티캐스트는 넘기지 않는다. 그래서 Jetson과 Nest Hub가 서로의 MAC을 찾지 못하고, Google Home에서 기기가 오프라인으로 보인다. `smartria-neighbor`는 IPv4 mDNS로 Nest Hub(같은 Matter 패브릭의 다른 노드)를 찾아 이웃 표에 넣고 15초마다 ping해 유지한다. Jetson에 `avahi-daemon`과 `avahi-utils`가 있어야 한다.
+
+설치(Jetson의 저장소 폴더에서):
+
+```sh
+sudo install -m 755 deploy/smartria-neighbor.sh /usr/local/sbin/smartria-neighbor
+sudo install -m 644 deploy/smartria-neighbor.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now smartria-neighbor
+journalctl -u smartria-neighbor -f   # "컨트롤러: fe80::… xx:xx:…" 가 나오면 됐다
+```
+
+해제: `sudo systemctl disable --now smartria-neighbor && sudo rm /etc/systemd/system/smartria-neighbor.service /usr/local/sbin/smartria-neighbor`. 공유기를 IPv6 멀티캐스트를 넘기는 것으로 바꾸면 필요 없다.
 
 플랜 B: 등록이나 호환 문제가 풀리지 않으면 Home Assistant + `ripe-avocado/shome_ha` + `RiDDiX/home-assistant-matter-hub` 조합으로 바꾼다.

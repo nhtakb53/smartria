@@ -26,10 +26,12 @@ type Adapter struct {
 	Names map[string]string // optional display names by device id
 
 	mu        sync.Mutex
-	raw       map[string]Entry  // last state row by device id
+	raw       map[string]Entry  // last state row read from sHome, by device id
 	locations map[string]string // all_list id (jm01, bl01, vf01) -> location
 	pending   map[string]bool
-	devLocks  map[string]*sync.Mutex
+	queue     map[string][]device.Command // per device: [0] is being applied, the rest wait in order
+	want      map[string]Entry            // fields the queued commands will set, shown until they finish
+	confirmed map[string]time.Time        // when a command last left a confirmed row in raw
 	fastUntil time.Time
 	wake      chan struct{}
 }
@@ -61,7 +63,9 @@ func (a *Adapter) Run(ctx context.Context) {
 	a.raw = map[string]Entry{}
 	a.locations = map[string]string{}
 	a.pending = map[string]bool{}
-	a.devLocks = map[string]*sync.Mutex{}
+	a.queue = map[string][]device.Command{}
+	a.want = map[string]Entry{}
+	a.confirmed = map[string]time.Time{}
 	a.wake = make(chan struct{}, 1)
 	if a.Poll < 15*time.Second {
 		a.Poll = time.Minute
@@ -167,6 +171,7 @@ func (a *Adapter) loadLocations(ctx context.Context) {
 func (a *Adapter) poll(ctx context.Context) error {
 	var ids []string
 	for _, k := range kinds {
+		asked := time.Now()
 		v, err := a.call(ctx, "device/"+k.path+"/all_state")
 		if errors.Is(err, ErrLocked) {
 			return err
@@ -182,17 +187,21 @@ func (a *Adapter) poll(ctx context.Context) error {
 			}
 			id := k.idBase + addr
 			a.mu.Lock()
-			a.raw[id] = e
+			// 명령을 적용 중인 기기, 그리고 이 응답을 요청한 뒤에 명령이 끝나 더 새 상태를
+			// 아는 기기는 덮지 않는다. 덮으면 방금 확인한 상태가 옛 상태로 잠깐 되돌아간다.
+			skip := a.pending[id] || a.confirmed[id].After(asked)
+			if !skip {
+				a.raw[id] = e
+			}
 			a.mu.Unlock()
-			ids = append(ids, id)
+			if !skip {
+				ids = append(ids, id)
+			}
 		}
 	}
 	var ds []device.Device
 	for _, id := range ids {
-		a.mu.Lock()
-		busy := a.pending[id] // 명령을 적용 중인 기기는 낙관 값을 덮지 않는다
-		a.mu.Unlock()
-		if d, ok := a.build(id); ok && !busy {
+		if d, ok := a.build(id); ok {
 			ds = append(ds, d)
 		}
 	}
@@ -228,6 +237,9 @@ func (a *Adapter) build(id string) (device.Device, bool) {
 	}
 	a.mu.Lock()
 	e, have := a.raw[id]
+	if w := a.want[id]; w != nil {
+		e = merge(e, w) // 명령이 남아 있으면 마지막으로 요청한 상태를 보여 준다
+	}
 	loc := a.locations[k.prefix+addr]
 	pend := a.pending[id]
 	a.mu.Unlock()
@@ -300,24 +312,95 @@ func (a *Adapter) Command(id string, cmd device.Command) error {
 		return err
 	}
 
-	// 낙관적 표시: 바로 바뀐 것처럼 보여 주고 pending을 켠다.
+	// 낙관적 표시: 바로 바뀐 것처럼 보여 주고 pending을 켠다. 앞 명령이 끝나도
+	// 뒤에 줄 선 명령이 있으면 이 표시를 유지한다(끝난 명령의 결과로 잠깐 되돌아가지 않게).
 	a.mu.Lock()
-	opt := maps.Clone(e)
+	w := a.want[id]
+	if w == nil {
+		w = Entry{}
+		a.want[id] = w
+	}
 	for _, s := range steps {
-		opt[s.key] = s.want
+		w[s.key] = s.want
 	}
-	a.raw[id] = opt
 	a.pending[id] = true
-	lock := a.devLocks[id]
-	if lock == nil {
-		lock = &sync.Mutex{}
-		a.devLocks[id] = lock
+	q := a.queue[id]
+	if len(q) >= 2 {
+		// 아직 시작하지 않은 명령과 합친다. 켜기·끄기·온도는 마지막 값만 보내면 된다.
+		q[len(q)-1] = mergeCommand(q[len(q)-1], cmd)
+	} else {
+		q = append(q, cmd)
 	}
+	a.queue[id] = q
+	start := len(q) == 1
 	a.mu.Unlock()
 	a.publish(id)
 
-	go a.apply(id, k, addr, cmd, e, lock)
+	if start {
+		go a.work(id, k, addr)
+	}
 	return nil
+}
+
+// mergeCommand folds cmd into an earlier command that has not started yet.
+// For each field, the newer command wins.
+func mergeCommand(old, cmd device.Command) device.Command {
+	out := old
+	if cmd.Target != nil {
+		out.Target = cmd.Target
+	}
+	if cmd.Speed != "" {
+		out.Speed, out.On = cmd.Speed, nil // 단 지정은 켜기를 포함한다
+	}
+	if cmd.On != nil {
+		out.On = cmd.On
+		if !*cmd.On {
+			out.Speed = ""
+		}
+	}
+	return out
+}
+
+// work applies one device's commands in the order they came, one at a time.
+// (sync.Mutex does not keep order: on, off, on could end up off.)
+func (a *Adapter) work(id string, k kindInfo, addr string) {
+	fresh := false
+	for {
+		a.mu.Lock()
+		cmd, base := a.queue[id][0], a.raw[id]
+		a.mu.Unlock()
+
+		last, sent, known := a.apply(id, k, addr, cmd, base, fresh)
+
+		a.mu.Lock()
+		a.raw[id] = last
+		if known {
+			a.confirmed[id] = time.Now()
+		}
+		a.queue[id] = a.queue[id][1:]
+		done := len(a.queue[id]) == 0
+		if done {
+			delete(a.queue, id)
+			delete(a.want, id)
+			a.pending[id] = false
+		}
+		if sent {
+			a.fastUntil = time.Now().Add(15 * time.Second)
+		}
+		a.mu.Unlock()
+		a.publish(id)
+		// 보낸 게 있으면 빠르게 다시 읽고, 로그인이 거절됐으면 Run이 바로 멈추게 깨운다.
+		if sent || a.C.Refused() != nil {
+			select {
+			case a.wake <- struct{}{}:
+			default:
+			}
+		}
+		if done {
+			return
+		}
+		fresh = known
+	}
 }
 
 // plan turns a command into API steps. e is the device row the steps rely on
@@ -385,58 +468,52 @@ func b2s(b bool) string {
 // every hot water field is empty, so it is always 0 and a stale row cannot
 // flip it. Fans are read first: a fan that is off must be switched on before
 // its speed is set. Steps the fresh read shows are already true are not sent.
-func (a *Adapter) apply(id string, k kindInfo, addr string, cmd device.Command, cached Entry, lock *sync.Mutex) {
-	lock.Lock()
-	defer lock.Unlock()
+//
+// fresh means base was confirmed moments ago by the previous command for the
+// same device; then nothing is read and steps already true are skipped.
+// It returns the device row it ended with, whether anything was sent, and
+// whether that row is known to be current (read or confirmed just now).
+func (a *Adapter) apply(id string, k kindInfo, addr string, cmd device.Command, base Entry, fresh bool) (last Entry, sent, known bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 
-	last := cached
-	steps, _ := plan(k, addr, cached, cmd)
-	if k.kind == device.KindFan {
-		fresh, err := a.readState(ctx, k, addr)
+	last = base
+	steps, _ := plan(k, addr, base, cmd)
+	if k.kind == device.KindFan && !fresh {
+		row, err := a.readState(ctx, k, addr)
 		switch {
 		case err == nil:
-			last = merge(cached, fresh)
+			last, fresh = merge(base, row), true
 			steps, _ = plan(k, addr, last, cmd)
-			steps = slices.DeleteFunc(steps, func(s step) bool { return sameValue(last.S(s.key), s.want) })
-			if len(steps) == 0 {
-				a.Log.Info("이미 그 상태라 보내지 않음", "device", id)
-			}
 		case errors.Is(err, ErrLocked):
-			steps = nil
+			return last, false, false
 		default:
 			a.Log.Warn("명령 전 상태 읽기 실패, 마지막으로 안 상태 기준으로 보냄", "device", id, "err", err)
 		}
 	}
+	if fresh {
+		steps = slices.DeleteFunc(steps, func(s step) bool { return sameValue(last.S(s.key), s.want) })
+		if len(steps) == 0 {
+			a.Log.Info("이미 그 상태라 보내지 않음", "device", id)
+			return last, false, true
+		}
+	}
 
+	known = true
 	for _, s := range steps {
 		start := time.Now()
 		got, err := a.runStep(ctx, k, addr, s)
+		sent = true
 		if got != nil {
 			last = merge(last, got)
 		}
 		if err != nil {
 			a.Log.Warn("명령 실패", "device", id, "step", s.label, "err", err)
-			break
+			return last, sent, false
 		}
 		a.Log.Info("명령 완료", "device", id, "step", s.label, "took", time.Since(start).Round(100*time.Millisecond))
 	}
-	a.mu.Lock()
-	a.raw[id] = last
-	a.pending[id] = false
-	if len(steps) > 0 {
-		a.fastUntil = time.Now().Add(15 * time.Second)
-	}
-	a.mu.Unlock()
-	a.publish(id)
-	// 보낸 게 있으면 빠르게 다시 읽고, 로그인이 거절됐으면 Run이 바로 멈추게 깨운다.
-	if len(steps) > 0 || a.C.Refused() != nil {
-		select {
-		case a.wake <- struct{}{}:
-		default:
-		}
-	}
+	return last, sent, known
 }
 
 // readState reads one device's current row.

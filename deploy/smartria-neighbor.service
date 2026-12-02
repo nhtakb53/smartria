@@ -1,0 +1,18 @@
+# Matter 컨트롤러와 IPv6 이웃 유지(IPv6 멀티캐스트를 막는 공유기용). 설명은 smartria-neighbor.sh 머리말.
+# 설치: sudo install -m 755 deploy/smartria-neighbor.sh /usr/local/sbin/smartria-neighbor
+#       sudo install -m 644 deploy/smartria-neighbor.service /etc/systemd/system/
+#       sudo systemctl enable --now smartria-neighbor
+[Unit]
+Description=smartria Matter controller IPv6 neighbor keeper
+After=network-online.target avahi-daemon.service
+Wants=network-online.target avahi-daemon.service
+
+[Service]
+Type=simple
+Environment=IFACE=eth0
+ExecStart=/usr/local/sbin/smartria-neighbor
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

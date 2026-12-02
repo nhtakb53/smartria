@@ -1,0 +1,2 @@
+# Jetson(Linux)에서 그대로 실행하는 셸 스크립트는 Windows에서 받아도 LF로 둔다
+*.sh text eol=lf
