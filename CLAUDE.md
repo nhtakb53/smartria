@@ -31,7 +31,7 @@ smartria(스마트리아)는 아파트 월패드 기기를 Google Nest Hub 음�
 
 | 폴더 | 내용 |
 |---|---|
-| `cmd/smartria/`, `internal/` | smartria Go 서버. `internal/shome`(sHome 클라이언트와 어댑터), `internal/device`(기기 상태와 구독), `internal/web`(내부 API), `internal/wol`(집 PC 켜기, Wake-on-LAN) |
+| `cmd/smartria/`, `internal/` | smartria Go 서버. `internal/shome`(sHome 클라이언트와 어댑터), `internal/device`(기기 상태와 구독), `internal/web`(내부 API), `internal/wol`(집 PC 켜기, Wake-on-LAN), `internal/tuya`(Tuya 로컬 프로토콜 3.4), `internal/feeder`(자동급식기) |
 | `deploy/smartria.service` | Jetson systemd 유닛. 바이너리 `~/smartria/bin/smartria`, 설정 `~/.config/smartria/smartria.env`(Jetson) |
 | `deploy/smartria-neighbor.*` | Nest Hub와 IPv6 이웃을 이어 주는 서비스(root, `/usr/local/sbin/smartria-neighbor`) |
 | `sidecar/matter-bridge/` | Matter 브리지(Node, matter.js, Docker) |

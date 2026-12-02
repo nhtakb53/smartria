@@ -65,6 +65,14 @@ Google Home에 "컴퓨터"(콘센트) 기기가 생긴다. 밖에서도 앱으�
 - BIOS(Gigabyte B660M): `Settings → Platform Power`에서 ErP는 Disabled, Wake on LAN은 Enabled. 이것은 OS에서 확인할 수 없어 직접 본다.
 - 안 켜지면 먼저 집 와이파이에서 시험한다. PC를 끄고 Google Home에서 켜 본다. 집 안에서도 안 되면 PC·BIOS 설정 문제다.
 
+## 자동급식기 음성 급식
+
+스마트라이프 자동급식기(Tuya)를 Google Home 스위치 "<이름> 5번"으로 보여 준다. 켜면 5회분이 나오고 끝나면 스스로 꺼진다. 동작은 `docs/design.md` 6.6의 "자동급식기".
+
+1. 로컬 키 받기(한 번): iot.tuya.com 클라우드 프로젝트를 만들고 데이터센터를 켠 뒤 IoT Core(무료 체험)를 구독한다. Devices → Link App Account에서 **급식기를 등록한 계정**의 스마트라이프 앱으로 QR을 찍는다(공유받은 계정으로는 안 보인다). 이 집은 Western America였다. `~/.config/smartria/tuya.env`에 Access ID/Secret을 넣고 `experiments/tuyacheck`를 돌리면 키가 `~/.config/smartria/tuya-devices.json`에 저장된다. 키를 받은 뒤에는 앱 계정 연결을 끊어도 된다.
+2. Jetson `smartria.env`에 `FEEDER_KEY`, `FEEDER_ID`, `FEEDER_ADDR`, `FEEDER_NAME`, `FEEDER_BUTTONS`를 넣고 `sudo systemctl restart smartria`.
+3. Google Home에 "<이름> 5번"(콘센트)이 생긴다. 바로 "OK Google, <이름> 5번 켜 줘"가 된다. 다른 말로 부르려면 루틴의 맞춤 문구(예: "… 밥 5번 줘")에 "그 기기 켜기"를 연결한다.
+
 ## smartria-neighbor
 
 이 집의 KT 공유기는 IPv6 유니캐스트는 넘기지만 멀티캐스트는 넘기지 않는다. 그래서 Jetson과 Nest Hub가 서로의 MAC을 찾지 못하고, Google Home에서 기기가 오프라인으로 보인다. `smartria-neighbor`는 IPv4 mDNS로 Nest Hub(같은 Matter 패브릭의 다른 노드)를 찾아 이웃 표에 넣고 15초마다 ping해 유지한다. Jetson에 `avahi-daemon`과 `avahi-utils`가 있어야 한다.
