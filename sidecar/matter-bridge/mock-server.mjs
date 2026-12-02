@@ -18,7 +18,7 @@ const PORT = Number(process.env.MOCK_PORT || 8730);
 const HOST = process.env.MOCK_HOST || "127.0.0.1";
 const TOKEN = process.env.MOCK_TOKEN || "";
 const SCALE = process.env.MOCK_FAST === "1" ? 0.25 : 1;
-const DELAY = { light: 2000 * SCALE, heater: 9000 * SCALE, fan: 8000 * SCALE };
+const DELAY = { light: 2000 * SCALE, heater: 9000 * SCALE, fan: 8000 * SCALE, switch: 4000 * SCALE };
 const SPEEDS = ["low", "medium", "high"];
 
 const devices = new Map();
@@ -43,6 +43,7 @@ devices.set("fan-01", {
     pending: false,
     state: { on: false, speed: "medium" },
 });
+devices.set("pc", { id: "pc", kind: "switch", name: "컴퓨터", online: true, pending: false, state: { on: false } });
 
 const clients = new Set();
 const received = [];
@@ -83,6 +84,7 @@ function validate(device, cmd) {
     if (keys.length !== 1) return "명령은 키 하나만 받는다";
     const [key] = keys;
     const value = cmd[key];
+    if (device.kind === "switch" && key === "on" && value === false) return "PC는 끌 수 없다. 켜기(Wake-on-LAN)만 된다";
     if (key === "on") return typeof value === "boolean" ? { on: value } : "on은 true/false";
     if (device.kind === "heater" && key === "target") {
         if (!Number.isInteger(value)) return "target은 정수";

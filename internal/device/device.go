@@ -14,6 +14,7 @@ const (
 	KindLight  = "light"
 	KindHeater = "heater"
 	KindFan    = "fan"
+	KindSwitch = "switch" // 켜고 끄기만 있는 기기(PC 켜기 등)
 )
 
 // Fan speeds.

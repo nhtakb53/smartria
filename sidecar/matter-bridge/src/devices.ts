@@ -20,6 +20,7 @@ import { Thermostat } from "@matter/main/clusters/thermostat";
 import { ThermostatUserInterfaceConfiguration } from "@matter/main/clusters/thermostat-user-interface-configuration";
 import { FanDevice } from "@matter/main/devices/fan";
 import { OnOffLightDevice } from "@matter/main/devices/on-off-light";
+import { OnOffPlugInUnitDevice } from "@matter/main/devices/on-off-plug-in-unit";
 import { ThermostatDevice } from "@matter/main/devices/thermostat";
 import { StatusResponse } from "@matter/main/types";
 import type { Command, Device, FanSpeed } from "./api.js";
@@ -30,7 +31,7 @@ export interface AdapterContext {
     send(id: string, command: Command): Promise<Device | undefined>;
 }
 
-export const SUPPORTED_KINDS = ["light", "heater", "fan"] as const;
+export const SUPPORTED_KINDS = ["light", "heater", "fan", "switch"] as const;
 
 // ---------------------------------------------------------------------------
 // 공통 도구
@@ -99,7 +100,8 @@ function clamp(value: number, min: number, max: number) {
 /** 엔드포인트 id -> 컨트롤러가 보낸 on/off 명령을 받는 함수 */
 const onOffCommands = new Map<string, (on: boolean) => void>();
 
-class LightOnOffServer extends OnOffServer.with("Lighting") {
+/** 조명과 콘센트(스위치)용. 두 기기 타입 모두 OnOff에 Lighting 기능이 필수다 */
+class LightingOnOffServer extends OnOffServer.with("Lighting") {
     override async on() {
         await super.on();
         onOffCommands.get(this.endpoint.id)?.(true);
@@ -343,7 +345,7 @@ interface LightState {
     on: boolean;
 }
 
-const LightType = OnOffLightDevice.with(BridgedDeviceBasicInformationServer, LightOnOffServer);
+const LightType = OnOffLightDevice.with(BridgedDeviceBasicInformationServer, LightingOnOffServer);
 
 class LightAdapter extends BridgedDevice<LightState> {
     readonly endpoint: Endpoint<typeof LightType>;
@@ -647,6 +649,55 @@ class FanAdapter extends BridgedDevice<FanState> {
 }
 
 // ---------------------------------------------------------------------------
+// 스위치(PC 켜기 등): OnOffPlugInUnit
+//
+// 서버의 "switch"는 켜기만 되는 기기도 있다(PC 켜기는 Wake-on-LAN이라 끌 수 없다).
+// 끄기가 거절되면 공통 부분이 낙관 값을 버리고 서버 값(켜짐)으로 되돌린다.
+
+const SwitchType = OnOffPlugInUnitDevice.with(BridgedDeviceBasicInformationServer, LightingOnOffServer);
+
+class SwitchAdapter extends BridgedDevice<LightState> {
+    readonly endpoint: Endpoint<typeof SwitchType>;
+    protected readonly debounceMs = 150;
+    // PC가 켜지는 데 1~2분 걸린다. 그동안 서버가 pending으로 켜짐을 보여 준다
+    protected readonly holdMs = 15_000;
+
+    constructor(device: Device, ctx: AdapterContext) {
+        super(device, ctx);
+        const s = this.parse(device.state);
+        this.endpoint = new Endpoint(SwitchType, {
+            id: endpointIdFor(device),
+            bridgedDeviceBasicInformation: initialBasicInfo(device, "smartria switch"),
+            onOff: { onOff: s.on },
+        });
+    }
+
+    protected parse(state: Record<string, unknown>): LightState {
+        return { on: bool(state.on) };
+    }
+
+    protected plan(changes: Partial<LightState>): Planned<LightState>[] {
+        if (changes.on === undefined) return [];
+        return [{ command: { on: changes.on }, expect: { on: changes.on } }];
+    }
+
+    protected async render(view: LightState, device: Device) {
+        await this.endpoint.set({
+            bridgedDeviceBasicInformation: basicInfo(device),
+            onOff: { onOff: view.on },
+        });
+    }
+
+    protected listen() {
+        this.listenOnOffCommands(on => this.request({ on }));
+    }
+
+    protected describe(s: LightState) {
+        return `on=${s.on}`;
+    }
+}
+
+// ---------------------------------------------------------------------------
 
 export function createAdapter(device: Device, ctx: AdapterContext): BridgedDevice | undefined {
     switch (device.kind) {
@@ -656,6 +707,8 @@ export function createAdapter(device: Device, ctx: AdapterContext): BridgedDevic
             return new HeaterAdapter(device, ctx);
         case "fan":
             return new FanAdapter(device, ctx);
+        case "switch":
+            return new SwitchAdapter(device, ctx);
         default:
             return undefined;
     }
