@@ -1,6 +1,6 @@
 // shomecheck: sHome(아파트 월패드) 클라우드 API를 읽기만 하는 확인 도구.
 //
-// 로그인 한 번, 기기 목록, 조명·난방·환기 상태, 에너지 사용량을 조회해 저장한다.
+// 로그인 한 번, 기기 목록, 조명·난방·환기 상태, 에너지 사용량, 앱 메뉴(단지에서 켜진 기능)를 조회해 저장한다.
 // 기기를 제어하는 요청은 보내지 않는다.
 //
 // 프로토콜은 ripe-avocado/shome_ha(MIT)의 api.py를 따른다. 자세한 내용은 docs/research/06-shome.md.
@@ -264,6 +264,10 @@ func run(envPath, outBase string) error {
 		{"fan-all_state", "v18/mhps/auth/device/fan/all_state", nil},
 		{"energy-recently", "v18/mhps/auth/contents/norems/energy/recently", nil},
 		{"energy-towmond", "v18/mhps/auth/contents/norems/energy/towmond", nil},
+		// 앱이 이 단지에서 보여 주는 메뉴(엘리베이터 호출, 공동현관 등이 있는지)
+		{"service-get_menu", "v18/mhps/auth/service/get_menu", nil},
+		{"service-app_maindata", "v18/mhps/auth/service/app/maindata", nil},
+		{"homemode-list_and_state", "v18/mhps/auth/homemode/list_and_state", nil},
 	}
 	fmt.Println()
 	for _, p := range probes {
