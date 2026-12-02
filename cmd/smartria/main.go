@@ -86,6 +86,8 @@ func run(envPath, cfgDir string, log *slog.Logger) error {
 	defer stop()
 
 	hub := device.NewHub()
+	// 소스가 모두 처음 상태를 내보내기 전에는 기기 목록이 완전하지 않다고 알린다(/api/devices의 complete)
+	hub.Expect(shome.Source)
 	ad := &shome.Adapter{
 		C:     shome.NewClient(env["SHOME_ID"], env["SHOME_PW"], env["SHOME_DEVICE_ID"]),
 		Hub:   hub,
@@ -115,6 +117,7 @@ func run(envPath, cfgDir string, log *slog.Logger) error {
 			}
 		}
 		pc := &wol.Switch{ID: "pc", Name: name, MAC: hw, Probe: env["PC_PROBE"], Broadcast: bcast, Hub: hub, Log: log.With("src", "wol")}
+		hub.Expect(pc.Source())
 		go pc.Run(ctx)
 	}
 

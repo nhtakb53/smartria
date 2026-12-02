@@ -205,7 +205,7 @@ A로 시작하고, 문제가 생기면 B로 옮긴다.
 
 | 요청 | 내용 |
 |---|---|
-| `GET /api/devices` | 기기 목록과 상태 |
+| `GET /api/devices` | `{"devices":[…], "complete":bool}`. `complete`는 모든 소스(sHome, PC 스위치)가 처음 상태를 다 내보냈는지다. sHome은 한 번의 폴링에서 모든 종류를 읽어야 준비된다. 서버를 막 켰을 때는 PC 스위치가 sHome보다 몇 초 먼저 보여서, `false`인 동안 목록에 없는 기기는 늦는 것일 뿐이다(2026-12-02 추가) |
 | `POST /api/devices/{id}/command` | `{"on":bool}`, 난방 `{"target":°C}`, 환기 `{"speed":"low|medium|high"}`. 바로 202로 답하고 백그라운드에서 적용 |
 | `GET /api/events` | SSE. 접속하면 전체 상태, 이후 바뀔 때마다 한 건 |
 

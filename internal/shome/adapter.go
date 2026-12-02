@@ -42,6 +42,10 @@ type Adapter struct {
 	pollFloor time.Duration // smallest Poll allowed; tests lower it
 }
 
+// Source is the name the adapter reports itself ready under (device.Hub.Ready)
+// once one poll has read every kind.
+const Source = "shome"
+
 type kindInfo struct {
 	kind   string
 	prefix string // all_list id prefix (jm, bl, vf)
@@ -185,6 +189,7 @@ func (a *Adapter) loadLocations(ctx context.Context) {
 // would take the rest as removed. Now a reader sees none or all of them.
 func (a *Adapter) poll(ctx context.Context) error {
 	var ids []string
+	readAll := true
 	for _, k := range kinds {
 		asked := time.Now()
 		v, err := a.call(ctx, "device/"+k.path+"/all_state")
@@ -192,6 +197,7 @@ func (a *Adapter) poll(ctx context.Context) error {
 			return err
 		}
 		if err != nil {
+			readAll = false
 			a.Log.Warn("상태 조회 실패", "kind", k.kind, "err", err)
 			a.mu.Lock()
 			if a.failSince[k.kind].IsZero() {
@@ -256,6 +262,10 @@ func (a *Adapter) poll(ctx context.Context) error {
 		}
 	}
 	a.Hub.PutAll(ds, a)
+	if readAll {
+		// 모든 종류를 한 번 읽어 내보냈다. 이제부터 목록에 없는 sHome 기기는 정말 없는 것이다.
+		a.Hub.Ready(Source)
+	}
 	return nil
 }
 

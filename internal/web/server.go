@@ -47,8 +47,12 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+// devices lists all devices. complete is false until every device source has
+// published all of its devices once (just after start); until then a device
+// missing from the list may only be late, not removed.
 func (s *Server) devices(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"devices": s.Hub.List()})
+	complete := s.Hub.Complete() // 목록보다 먼저 읽는다. 사이에 준비되면 false로 보수적으로 답한다
+	writeJSON(w, http.StatusOK, map[string]any{"devices": s.Hub.List(), "complete": complete})
 }
 
 func (s *Server) command(w http.ResponseWriter, r *http.Request) {
