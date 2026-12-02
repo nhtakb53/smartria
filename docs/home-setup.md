@@ -13,7 +13,7 @@ Jetson을 집으로 옮긴 뒤 한 번 하면 된다. "OK Google, 거실 불 켜
 
 ## 페어링 정보
 
-Mac의 `~/.config/smartria/matter-pairing.txt`, Jetson의 `~/smartria/matter-bridge/data/pairing.txt`에 있다.
+집 PC의 `~/.config/smartria/matter-pairing.txt`, Jetson의 `~/smartria/matter-bridge/data/pairing.txt`에 있다.
 - 수동 페어링 코드(11자리)와 QR 그림 주소가 들어 있다.
 - 코드는 무작위로 바꿨다. 기본값 `20202021`은 널리 알려진 테스트 값이라 쓰지 않는다.
 
@@ -25,7 +25,7 @@ Mac의 `~/.config/smartria/matter-pairing.txt`, Jetson의 `~/smartria/matter-bri
    - 4번에서 "인증되지 않은 기기"로 막히면 이 단계가 필요하다.
 2. **Jetson 옮기기**
    - 뒷면 **ETH1** 포트에 랜, PWR에 전원을 꽂는다. 1~2분 뒤 두 서비스가 자동으로 켜진다.
-   - 공유기 관리 화면에서 Jetson에 고정 IP를 준다. 바꾼 IP는 Mac의 `~/.ssh/config`의 `Host smartria`에도 적는다.
+   - 공유기 관리 화면에서 Jetson에 고정 IP를 주면 좋다(아직 안 함. 지금은 DHCP로 172.30.1.33).
 3. **Hub와 폰을 같은 와이파이에 둔다.** 게스트 네트워크가 아니어야 한다.
 4. **Google Home 앱으로 브리지 등록**
    - 기기 추가 → Matter 기기 → QR 스캔. 또는 "QR 코드 없이 설정"을 고르고 수동 코드를 입력한다.

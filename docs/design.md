@@ -232,7 +232,7 @@ USB 원거리 마이크(예: ReSpeaker XVF3800)
   → 응답 문장 → TTS → Hub 화면에서 재생
 ```
 
-- 별도 프로세스 `smartria-voice`로 만든다. sherpa-onnx Go API가 cgo를 써서, 본 서버를 cgo 없이 Mac에서 바로 빌드할 수 있게 분리한다.
+- 별도 프로세스 `smartria-voice`로 만든다. sherpa-onnx Go API가 cgo를 써서, 본 서버를 cgo 없이 작업 PC에서 바로 크로스 빌드할 수 있게 분리한다.
 - 시작 신호는 단계를 밟는다.
   1. 화면 터치: 캐릭터를 누르면 듣는다. 오탐이 없다.
   2. 호출어: sherpa-onnx 한국어 스트리밍 인식으로 전용 호출어를 찾는다. 강아지 이름이 들어간 말에는 반응하지 않게 한다. 오탐이 크면 openWakeWord를 한국어 합성 음성으로 학습한다.
@@ -254,7 +254,7 @@ USB 원거리 마이크(예: ReSpeaker XVF3800)
 
 ## 8. 배포
 
-- smartria는 Mac에서 `GOOS=linux GOARCH=arm64 CGO_ENABLED=0`로 빌드해 Jetson에 복사한다. systemd 서비스로 돌린다.
+- smartria는 작업 PC(집 Windows)에서 `GOOS=linux GOARCH=arm64 CGO_ENABLED=0`로 빌드해 Jetson에 복사한다. systemd 서비스로 돌린다. 브리지 이미지는 Jetson에서 `DOCKER_BUILDKIT=0 docker build`로 만든다(작업 PC에 Docker가 없다).
 - smartria-voice(2단계)는 cgo가 필요해서 Jetson에서 빌드하거나 arm64 빌드 컨테이너를 쓴다.
 - matter 사이드카는 Docker로 돌린다. mDNS와 IPv6 때문에 호스트 네트워크를 쓴다.
 - 설정 `config.yaml`과 비밀 값(ThinQ 토큰 등) `secrets.env`는 Jetson에만 둔다. 저장소에 넣지 않는다.

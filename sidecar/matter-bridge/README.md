@@ -60,7 +60,7 @@ smartria 서버가 다루는 월패드 기기(조명, 난방, 환기)를 Matter 
 
 ## 모의 서버로 돌리기
 
-Mac에서(Node 22):
+작업 PC에서(Node 22 이상. 집 Windows PC는 Node 24, Git Bash):
 
 ```sh
 npm install && npm run build
