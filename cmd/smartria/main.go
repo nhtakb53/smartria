@@ -67,7 +67,8 @@ func run(envPath, cfgDir string, log *slog.Logger) error {
 	if addr == "" {
 		addr = "127.0.0.1:8730"
 	}
-	poll := 30 * time.Second
+	// 명령은 보내기 전에 그 기기를 직접 읽는다. 폴링은 화면 표시와 실내 온도용이라 1분이면 된다.
+	poll := time.Minute
 	if s, err := strconv.Atoi(env["POLL_SECONDS"]); err == nil && s >= 15 {
 		poll = time.Duration(s) * time.Second
 	}
