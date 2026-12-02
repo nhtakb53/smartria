@@ -58,6 +58,8 @@ Jetson을 집으로 옮긴 뒤 한 번 하면 된다. "OK Google, 거실 불 켜
 
 Google Home에 "컴퓨터"(콘센트) 기기가 생긴다. 밖에서도 앱으로 켜거나 "OK Google, 컴퓨터 켜 줘"라고 한다. 끄기는 안 된다. 동작은 `docs/design.md` 6.6의 "PC 켜기".
 
+2026-12-02 확인: 꺼진 PC를 Google Home으로 켰다. 매직 패킷부터 원격 데스크톱 포트가 응답하기까지 34초.
+
 - Jetson `~/.config/smartria/smartria.env`에 `PC_WOL_MAC=…`(PC 유선 랜카드 MAC), `PC_PROBE=<PC IP>:<포트>`(PC가 켜져 있으면 접속되는 포트, 이 집은 원격 데스크톱 포트)을 넣고 `sudo systemctl restart smartria`.
 - PC 쪽 준비(2026-12-02 이 PC에 적용함): Windows 빠른 시작 끄기, 랜카드의 "매직 패킷 웨이크 온"과 "웨이크 온 랜 종료"는 켜고 "절전형 이더넷"과 "Power Saving Mode"는 끈다. 바꾸기 전 값은 집 PC의 `~/.config/smartria/wol-settings-before-20261202.json`.
 - BIOS(Gigabyte B660M): `Settings → Platform Power`에서 ErP는 Disabled, Wake on LAN은 Enabled. 이것은 OS에서 확인할 수 없어 직접 본다.
