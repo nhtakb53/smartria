@@ -30,8 +30,9 @@ var regions = map[string]string{
 	"eu-w": "https://openapi-weaz.tuyaeu.com",
 	"in":   "https://openapi.tuyain.com",
 	"cn":   "https://openapi.tuyacn.com",
+	"sg":   "https://openapi-sg.iotbing.com",
 }
-var regionOrder = []string{"us", "eu", "in", "us-e", "eu-w", "cn"}
+var regionOrder = []string{"sg", "us", "eu", "in", "us-e", "eu-w", "cn"}
 
 type client struct {
 	base, id, secret, token string
@@ -113,6 +114,46 @@ func main() {
 	order := regionOrder
 	if r := env["TUYA_REGION"]; r != "" {
 		order = []string{r}
+	}
+
+	// 문제 찾기용: tuyacheck <region> <path>... 로 임의의 GET을 해 본다(로컬 키 칸은 가린다)
+	if len(os.Args) >= 3 {
+		c := &client{base: regions[os.Args[1]], id: env["TUYA_ACCESS_ID"], secret: env["TUYA_ACCESS_SECRET"], http: &http.Client{Timeout: 15 * time.Second}}
+		res, err := c.get("/v1.0/token?grant_type=1")
+		if err != nil {
+			fmt.Println("토큰 실패:", err)
+			os.Exit(1)
+		}
+		var tok struct {
+			AccessToken string `json:"access_token"`
+			UID         string `json:"uid"`
+		}
+		_ = json.Unmarshal(res, &tok)
+		c.token = tok.AccessToken
+		for _, p := range os.Args[2:] {
+			res, err := c.get(p)
+			if err != nil {
+				fmt.Printf("%s → %v\n", p, err)
+				continue
+			}
+			s := string(res)
+			for _, k := range []string{`"local_key":"`, `"localKey":"`} {
+				for i := strings.Index(s, k); i >= 0; i = strings.Index(s[i+1:], k) + i + 1 {
+					j := i + len(k)
+					if e := strings.IndexByte(s[j:], '"'); e > 2 {
+						s = s[:j+2] + strings.Repeat("*", e-2) + s[j+e:]
+					}
+					if strings.Index(s[i+1:], k) < 0 {
+						break
+					}
+				}
+			}
+			if len(s) > 3000 {
+				s = s[:3000] + "…"
+			}
+			fmt.Printf("%s → %s\n", p, s)
+		}
+		return
 	}
 
 	// 토큰은 프로젝트를 만든 데이터센터 어디서든 받을 수 있다. 기기는 스마트라이프 계정이 있는 데이터센터에서만 보인다.
