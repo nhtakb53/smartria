@@ -24,6 +24,9 @@ type Adapter struct {
 	Log   *slog.Logger
 	Poll  time.Duration     // normal poll interval; commands read the device themselves, so this only keeps displays fresh
 	Names map[string]string // optional display names by device id
+	// OfflineAfter: a kind whose state reads keep failing this long is shown
+	// offline until a read works again. Default 3 minutes.
+	OfflineAfter time.Duration
 
 	mu        sync.Mutex
 	raw       map[string]Entry  // last state row read from sHome, by device id
@@ -32,8 +35,11 @@ type Adapter struct {
 	queue     map[string][]device.Command // per device: [0] is being applied, the rest wait in order
 	want      map[string]Entry            // fields the queued commands will set, shown until they finish
 	confirmed map[string]time.Time        // when a command last left a confirmed row in raw
+	failSince map[string]time.Time        // by kind: first failed read in the current run of failures
+	downSaid  map[string]bool             // by kind: "offline" was already logged
 	fastUntil time.Time
 	wake      chan struct{}
+	pollFloor time.Duration // smallest Poll allowed; tests lower it
 }
 
 type kindInfo struct {
@@ -66,9 +72,18 @@ func (a *Adapter) Run(ctx context.Context) {
 	a.queue = map[string][]device.Command{}
 	a.want = map[string]Entry{}
 	a.confirmed = map[string]time.Time{}
+	a.failSince = map[string]time.Time{}
+	a.downSaid = map[string]bool{}
 	a.wake = make(chan struct{}, 1)
-	if a.Poll < 15*time.Second {
+	floor := a.pollFloor
+	if floor == 0 {
+		floor = 15 * time.Second
+	}
+	if a.Poll < floor {
 		a.Poll = time.Minute
+	}
+	if a.OfflineAfter <= 0 {
+		a.OfflineAfter = 3 * time.Minute
 	}
 	backoff := 30 * time.Second
 	for ctx.Err() == nil {
@@ -178,7 +193,20 @@ func (a *Adapter) poll(ctx context.Context) error {
 		}
 		if err != nil {
 			a.Log.Warn("상태 조회 실패", "kind", k.kind, "err", err)
+			a.mu.Lock()
+			if a.failSince[k.kind].IsZero() {
+				a.failSince[k.kind] = asked
+			}
+			a.mu.Unlock()
 			continue
+		}
+		a.mu.Lock()
+		recovered := a.downSaid[k.kind]
+		delete(a.failSince, k.kind)
+		delete(a.downSaid, k.kind)
+		a.mu.Unlock()
+		if recovered {
+			a.Log.Info("sHome 응답이 돌아왔다. 다시 연결됨으로 표시", "kind", k.kind)
 		}
 		for _, e := range List(v) {
 			addr := e.S("address")
@@ -199,6 +227,28 @@ func (a *Adapter) poll(ctx context.Context) error {
 			}
 		}
 	}
+	// 읽기가 오래 실패한 종류의 기기는 연결 끊김으로 내보낸다. 마지막 상태를 계속 온라인으로
+	// 보여 주면 네트워크나 sHome이 멈춘 것을 모른 채 명령을 보내게 된다.
+	for _, k := range kinds {
+		a.mu.Lock()
+		down := a.downLocked(k.kind)
+		first := down && !a.downSaid[k.kind]
+		if first {
+			a.downSaid[k.kind] = true
+		}
+		since := a.failSince[k.kind]
+		if down {
+			for id := range a.raw {
+				if strings.HasPrefix(id, k.idBase) {
+					ids = append(ids, id)
+				}
+			}
+		}
+		a.mu.Unlock()
+		if first {
+			a.Log.Warn("sHome에서 상태를 계속 읽지 못해 연결 끊김으로 표시", "kind", k.kind, "since", since.Format(time.TimeOnly))
+		}
+	}
 	var ds []device.Device
 	for _, id := range ids {
 		if d, ok := a.build(id); ok {
@@ -207,6 +257,12 @@ func (a *Adapter) poll(ctx context.Context) error {
 	}
 	a.Hub.PutAll(ds, a)
 	return nil
+}
+
+// downLocked reports whether reads of kind have failed for OfflineAfter or longer. Caller holds a.mu.
+func (a *Adapter) downLocked(kind string) bool {
+	t := a.failSince[kind]
+	return !t.IsZero() && time.Since(t) >= a.OfflineAfter
 }
 
 func (a *Adapter) setAllOnline(on bool) {
@@ -242,11 +298,12 @@ func (a *Adapter) build(id string) (device.Device, bool) {
 	}
 	loc := a.locations[k.prefix+addr]
 	pend := a.pending[id]
+	down := a.downLocked(k.kind)
 	a.mu.Unlock()
 	if !have {
 		return device.Device{}, false
 	}
-	online := a.C.Refused() == nil && (e.S("status") == "0" || e.S("status") == "")
+	online := a.C.Refused() == nil && !down && (e.S("status") == "0" || e.S("status") == "")
 	d := device.Device{ID: id, Kind: k.kind, Online: online, Pending: pend}
 	name := a.Names[id]
 	switch k.kind {

@@ -22,8 +22,15 @@ const LIST_TIMEOUT_MS = 10_000;
 const COMMAND_TIMEOUT_MS = 15_000;
 // 서버는 15초마다 ping을 보낸다. 이만큼 아무것도 안 오면 끊긴 것으로 본다.
 const SSE_IDLE_MS = 45_000;
+// 서버는 같은 기계(127.0.0.1)에 있어서 자주 다시 붙어도 부담이 없다. 최대 간격이 길면 서버를 다시 켤 때
+// 다시 붙기 전에 브리지의 '연결 끊김' 표시(20초)가 먼저 켜진다(2026-12-02 실측, 30초 → 5초).
 const BACKOFF_MIN_MS = 1_000;
-const BACKOFF_MAX_MS = 30_000;
+const BACKOFF_MAX_MS = 5_000;
+
+export interface ClientOptions {
+    backoffMinMs?: number;
+    backoffMaxMs?: number;
+}
 
 function isDevice(value: unknown): value is Device {
     if (typeof value !== "object" || value === null) return false;
@@ -62,10 +69,17 @@ export interface EventHandlers {
 }
 
 export class SmartriaClient {
+    readonly #backoffMin: number;
+    readonly #backoffMax: number;
+
     constructor(
         readonly baseUrl: string,
         private readonly token: string,
-    ) {}
+        options: ClientOptions = {},
+    ) {
+        this.#backoffMin = options.backoffMinMs ?? BACKOFF_MIN_MS;
+        this.#backoffMax = options.backoffMaxMs ?? BACKOFF_MAX_MS;
+    }
 
     #headers(extra: Record<string, string> = {}) {
         const headers: Record<string, string> = { ...extra };
@@ -104,7 +118,7 @@ export class SmartriaClient {
 
     /** SSE를 계속 받는다. 끊기면 간격을 늘려 가며 다시 붙는다. signal로 멈춘다 */
     async runEvents(handlers: EventHandlers, signal: AbortSignal) {
-        let backoff = BACKOFF_MIN_MS;
+        let backoff = this.#backoffMin;
         while (!signal.aborted) {
             const ac = new AbortController();
             const stop = () => ac.abort();
@@ -122,8 +136,10 @@ export class SmartriaClient {
                 if (!res.ok || !res.body) throw new Error(`GET /api/events HTTP ${res.status}`);
                 kick();
                 await handlers.onConnect();
+                // 붙는 데 성공했으면 간격을 처음으로 돌린다. 예전에는 기기 이벤트가 와야 돌렸는데,
+                // 조용할 때는 ping(주석 줄)만 와서 늘어난 간격이 남아 있었다.
+                backoff = this.#backoffMin;
                 for await (const message of parseSse(res.body, kick)) {
-                    backoff = BACKOFF_MIN_MS;
                     if (message.event !== "device") continue;
                     let parsed: unknown;
                     try {
@@ -145,7 +161,7 @@ export class SmartriaClient {
                 ac.abort();
             }
             await sleep(backoff, signal);
-            backoff = Math.min(backoff * 2, BACKOFF_MAX_MS);
+            backoff = Math.min(backoff * 2, this.#backoffMax);
         }
     }
 }

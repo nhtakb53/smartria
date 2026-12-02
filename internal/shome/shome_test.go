@@ -33,7 +33,8 @@ type fakeSHome struct {
 	fan      map[string]any
 	commands []string
 
-	lightPolls int // light all_state requests
+	lightPolls int    // light all_state requests
+	failing    string // API path (after v18/mhps/auth/) answered with HTTP 500, like sHome being down
 
 	// gate, if set, holds every request whose path contains gateOn until it
 	// is closed; atGate gets a signal when such a request arrives. The answer
@@ -85,6 +86,10 @@ func (f *fakeSHome) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	path := strings.TrimPrefix(r.URL.Path, "/v18/mhps/auth/")
 	part := strings.Split(path, "/")
+	if f.failing != "" && path == f.failing {
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
 	switch {
 	case path == "device/all_list":
 		reply(map[string]any{"deviceList": []any{
@@ -381,6 +386,39 @@ func holdRequests(f *fakeSHome, part string) func() {
 	f.gate, f.atGate, f.gateOn = gate, make(chan struct{}, 1), part
 	var once sync.Once
 	return func() { once.Do(func() { close(gate) }) }
+}
+
+// fail makes one API path answer HTTP 500 ("" stops it).
+func (f *fakeSHome) fail(path string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.failing = path
+}
+
+func TestFailingReadsMarkDevicesOffline(t *testing.T) {
+	f, c := newFake(t)
+	hub := device.NewHub()
+	a := &Adapter{C: c, Hub: hub, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Poll: 50 * time.Millisecond, OfflineAfter: 300 * time.Millisecond, pollFloor: time.Millisecond}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	go a.Run(ctx)
+	online := func(id string) bool { d, _ := hub.Get(id); return d.Online }
+	waitFor(t, ctx, func() bool { return online("light-01") && online("heater-01") })
+
+	// 조명 상태 읽기가 계속 실패한다(sHome 장애, 네트워크 끊김). 마지막 상태를 온라인으로 두지 않는다.
+	f.fail("device/light/all_state")
+	start := time.Now()
+	waitFor(t, ctx, func() bool { return !online("light-01") })
+	if time.Since(start) < 250*time.Millisecond {
+		t.Fatalf("went offline after %v, before OfflineAfter", time.Since(start))
+	}
+	if !online("heater-01") {
+		t.Fatal("heater reads still work, but the heater went offline too")
+	}
+	// 다시 읽히면 바로 돌아온다
+	f.fail("")
+	waitFor(t, ctx, func() bool { return online("light-01") })
 }
 
 func (f *fakeSHome) lightPollCount() int {
