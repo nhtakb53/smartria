@@ -1,0 +1,55 @@
+# 집에서 설정하기: Nest Hub 음성 제어
+
+Jetson을 집으로 옮긴 뒤 한 번 하면 된다. "OK Google, 거실 불 켜 줘"가 되게 하는 순서다.
+
+## 지금 상태 (2026-12-02)
+
+- Jetson에서 두 가지가 부팅할 때 자동으로 켜진다.
+  - `smartria` 서버(systemd): sHome과 연결해 조명 8, 난방 4, 환기 1을 관리한다.
+  - `smartria-matter-bridge` 컨테이너(Docker, `restart: unless-stopped`): 이 기기들을 Matter로 노출한다.
+- 설치 전 시험에서 Matter 명령으로 실제 조명이 켜지고 꺼지는 것까지 확인했다(켜기 7.7초, 끄기 9.1초).
+- 브리지는 아직 아무 컨트롤러에도 등록되지 않았다.
+
+## 페어링 정보
+
+Mac의 `~/.config/smartria/matter-pairing.txt`, Jetson의 `~/smartria/matter-bridge/data/pairing.txt`에 있다.
+- 수동 페어링 코드(11자리)와 QR 그림 주소가 들어 있다.
+- 코드는 무작위로 바꿨다. 기본값 `20202021`은 널리 알려진 테스트 값이라 쓰지 않는다.
+
+## 순서
+
+1. **(선택, 미리) Google Home Developer Console**
+   - `console.home.google.com`에서 Google Home 앱과 같은 계정으로 프로젝트를 만든다.
+   - Matter 통합을 추가한다. VID `0xFFF1`, PID `0x8000`, 기기 종류 Bridge.
+   - 4번에서 "인증되지 않은 기기"로 막히면 이 단계가 필요하다.
+2. **Jetson 옮기기**
+   - 뒷면 **ETH1** 포트에 랜, PWR에 전원을 꽂는다. 1~2분 뒤 두 서비스가 자동으로 켜진다.
+   - 공유기 관리 화면에서 Jetson에 고정 IP를 준다. 바꾼 IP는 Mac의 `~/.ssh/config`의 `Host smartria`에도 적는다.
+3. **Hub와 폰을 같은 와이파이에 둔다.** 게스트 네트워크가 아니어야 한다.
+4. **Google Home 앱으로 브리지 등록**
+   - 기기 추가 → Matter 기기 → QR 스캔. 또는 "QR 코드 없이 설정"을 고르고 수동 코드를 입력한다.
+   - QR은 `matter-pairing.txt`의 QR 그림 주소를 브라우저로 열면 나온다.
+   - 기기 13개(조명1~8, 거실·침실1·침실2·침실3 난방, 주방 환기)가 한꺼번에 들어온다.
+5. **이름과 방 정리**
+   - Google Home 앱에서 조명1~8을 하나씩 켜 보며 어느 방인지 확인하고 이름과 방을 바꾼다. 예: "거실 불", "안방 불".
+   - 나중에 smartria에도 같은 이름을 넣는다(Jetson `~/.config/smartria/names.json`, 예: `{"light-01":"거실 불"}`).
+6. **음성 시험(Nest Hub)**
+   - "OK Google, 거실 불 켜 줘" / "꺼 줘"
+   - "OK Google, 거실 난방 켜 줘", "거실 난방 22도로 맞춰 줘"
+   - "OK Google, 환기 켜 줘", "환기 세게 해 줘"
+   - 반응 시간: 조명 약 2~8초, 난방·환기 약 10초(월패드 쪽이 느리다).
+7. **예약과 묶음 명령(Google Home 루틴)**
+   - 예: 매일 07:00 거실 난방 켜기, 23:00 모든 조명 끄기
+   - 예: "OK Google, 잘 자" → 조명 끄기, 침실 난방 22도
+
+## 문제가 생기면
+
+| 증상 | 확인 |
+|---|---|
+| Google Home이 기기를 못 찾음 | 폰과 Jetson이 같은 네트워크인지, Jetson에서 `docker logs smartria-matter-bridge` |
+| "인증되지 않은 기기"로 등록 거부 | 1번 Developer Console 등록 |
+| 등록은 됐는데 제어가 안 됨 | Jetson에서 `systemctl status smartria`, `journalctl -u smartria -n 50` |
+| sHome 로그인 실패 로그 | 비밀번호가 바뀌었는지. 실패가 반복되면 계정이 잠기니 서비스를 멈추고 확인 |
+| 처음부터 다시 등록 | Google Home에서 브리지 삭제 → Jetson에서 `cd ~/smartria/matter-bridge && ~/smartria/bin/docker-compose down && rm -rf data/smartria-bridge && ~/smartria/bin/docker-compose --env-file ~/.config/smartria/smartria.env up -d --no-build` |
+
+플랜 B: 등록이나 호환 문제가 풀리지 않으면 Home Assistant + `ripe-avocado/shome_ha` + `RiDDiX/home-assistant-matter-hub` 조합으로 바꾼다.

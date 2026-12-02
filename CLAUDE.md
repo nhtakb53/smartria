@@ -1,0 +1,49 @@
+# smartria
+
+smartria(스마트리아)는 아파트 월패드 기기를 Google Nest Hub 음성과 전용 화면으로 쓰게 하는 스마트홈 프로젝트다. 가장 큰 목적은 쓰기 불편한 아파트 월패드 앱(sHome)을 대신하는 것이다.
+
+## 지금 상태 (2026-12-02)
+
+- **음성 1단계 구현 완료, 집에서 등록만 남음.** Jetson에서 smartria Go 서버(systemd `smartria`)와 Matter 브리지(Docker `smartria-matter-bridge`, `~/smartria/matter-bridge`)가 부팅 때 자동으로 켜진다. 설치 전 시험에서 Matter 명령으로 실제 조명 제어까지 확인했다. 집에서 할 일은 `docs/home-setup.md`.
+- 설계: `docs/design.md`(음성 1단계는 6.6절). 조사와 실측: `docs/research/01~07`.
+- sHome 읽기·제어 실측 완료(`docs/research/06-shome.md`). 조명 번호와 방 짝 맞추기, 에너지 종류 확인은 나중에.
+
+## 정해진 것
+
+- 서버는 Go. Python은 쓰지 않는다. Matter만 Node 사이드카(Docker).
+- Hub 화면은 Cast Web Receiver(가벼운 HTML/CSS/JS). 화면은 1024x600 기준.
+- 기기 연동 우선순위: sHome 월패드(클라우드 API, 조명·난방·환기·에너지만) → LG ThinQ → Google Home의 Matter 기기 → SmartThings(유료 결정 필요).
+- 음성: 1단계는 sHome 기기를 Matter 브리지로 Google Home에 노출("OK Google, 거실 불 켜 줘"), 2단계는 Jetson 마이크와 전용 호출어.
+- 호출어에 집 강아지 이름을 쓰지 않는다. 집에서 강아지를 자주 부른다.
+- 응답 목소리는 AI 생성 목소리. 실제 사람 목소리는 복제하지 않는다.
+
+## 장비
+
+| 장비 | 접속 | 메모 |
+|---|---|---|
+| Nest Hub 2세대 "네스트허브" | 집 LAN(172.30.1.23) | Cast 8009 |
+| Jetson Xavier NX 8GB | `ssh smartria` (Mac의 `~/.ssh/config`, 집으로 옮기면 IP 갱신) | JetPack 5.1.8, Ubuntu 20.04, 계정 `nhtakb53`. 비밀번호는 Mac의 `~/.config/smartria/jetson.txt` |
+| 집 Windows 11 PC | 원격 데스크톱 | Hub 실험(hubcheck)을 돌린 곳 |
+
+
+## 폴더
+
+| 폴더 | 내용 |
+|---|---|
+| `cmd/smartria/`, `internal/` | smartria Go 서버. `internal/shome`(sHome 클라이언트와 어댑터), `internal/device`(기기 상태와 구독), `internal/web`(내부 API) |
+| `deploy/smartria.service` | Jetson systemd 유닛. 바이너리 `~/smartria/bin/smartria`, 설정 `~/.config/smartria/smartria.env`(Jetson) |
+| `sidecar/matter-bridge/` | Matter 브리지(Node, matter.js, Docker) |
+| `docs/home-setup.md` | 집에서 Google Home에 브리지를 등록하고 음성을 시험하는 순서 |
+| `private/` | 공개하지 않는 메모(장비 이력, 앱 분석, 제품 아이디어). git에서 제외한다 |
+| `docs/design.md` | 설계 초안 |
+| `docs/research/` | 조사와 실측 결과 |
+| `experiments/hubcheck/` | Nest Hub 확인 도구(Go 별도 모듈). 사용법은 그 폴더 README |
+| `experiments/shomecheck/` | sHome 월패드 API 읽기 전용 확인 도구(Go 별도 모듈). 계정은 Mac의 `~/.config/smartria/shome.env` |
+
+## 일하는 원칙
+
+- 분석과 설계를 먼저 하고, 확인 실험으로 검증한 뒤 구현한다.
+- 장비를 지우거나 덮어쓰는 일은 백업과 검증을 먼저 하고, 실행 직전에 사용자에게 확인받는다.
+- 비공식 API(sHome 등)는 서버에 부담을 주지 않게 쓴다. 폴링 간격을 넉넉히 두고, 로그인 실패 시 자동 재시도를 멈춘다.
+- 계정, 비밀번호, 토큰은 저장소와 채팅에 넣지 않는다. Mac은 `~/.config/smartria/`, Jetson은 `secrets.env`에 둔다.
+- 문서는 한국어로 담백하게 쓴다. 확인한 사실과 추정을 나누고, 못 찾은 것은 못 찾았다고 쓴다.
