@@ -4,7 +4,7 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Endpoint, ServerNode, VendorId } from "@matter/main";
 import { AggregatorEndpoint } from "@matter/main/endpoints/aggregator";
-import { CommandError, type Device, SmartriaClient } from "./api.js";
+import { CommandError, type Device, type DeviceList, SmartriaClient } from "./api.js";
 import { type Config, loadConfig } from "./config.js";
 import { type BridgedDevice, createAdapter, SUPPORTED_KINDS } from "./devices.js";
 import { errorText, log, stamp } from "./log.js";
@@ -131,9 +131,9 @@ class Bridge {
 
     /** SSE 연결 직후. 전체 목록으로 추가/삭제를 맞춘다 */
     async onConnect() {
-        const devices = await this.client.listDevices();
-        log.info(`SSE 연결됨, 기기 ${devices.length}개`);
-        await this.reconcile(devices, true);
+        const { devices, complete } = await this.client.listDevices();
+        log.info(`SSE 연결됨, 기기 ${devices.length}개${complete ? "" : " (서버가 아직 모든 기기를 읽지 못함. 빠진 기기는 따지지 않는다)"}`);
+        await this.reconcile(devices, complete);
         this.#markConnected();
         this.#connected = true;
         this.#relistTimer ??= setInterval(() => void this.#relist(), RELIST_INTERVAL_MS);
@@ -142,7 +142,8 @@ class Bridge {
     async #relist() {
         if (!this.#connected) return;
         try {
-            await this.reconcile(await this.client.listDevices(), true);
+            const { devices, complete } = await this.client.listDevices();
+            await this.reconcile(devices, complete);
         } catch (e) {
             log.warn(`기기 목록 다시 받기 실패: ${errorText(e)}`);
         }
@@ -228,7 +229,7 @@ async function readCache(path: string): Promise<DeviceCache> {
  * 시작할 때 쓸 기기 목록. 서버 목록이 있으면 그것을, 없으면 null.
  * 서버가 응답하지 않아도 지난번 목록이 있으면 기다리지 않는다(연결 끊김 상태로 먼저 띄운다).
  */
-async function fetchInitialDevices(client: SmartriaClient, cache: DeviceCache): Promise<Device[] | null> {
+async function fetchInitialDevices(client: SmartriaClient, cache: DeviceCache): Promise<DeviceList | null> {
     let delay = 2_000;
     for (let attempt = 1; ; attempt++) {
         try {
@@ -322,10 +323,11 @@ export async function main(storagePath: string) {
 
     const bridge = new Bridge(aggregator, client, config, cachePath, cache.missingSince);
     // 지난번 기기를 먼저 연결 끊김으로 만들어 두면 서버 목록에서 잠깐 빠진 기기도 엔드포인트 번호를 지킨다
-    const freshIds = new Set((fresh ?? []).map(d => d.id));
+    const freshDevices = fresh?.devices ?? [];
+    const freshIds = new Set(freshDevices.map(d => d.id));
     const stale = cache.devices.filter(d => !freshIds.has(d.id)).map(d => ({ ...d, online: false, pending: false }));
-    await bridge.reconcile([...stale, ...(fresh ?? [])], false);
-    if (fresh) await bridge.reconcile(fresh, true);
+    await bridge.reconcile([...stale, ...freshDevices], false);
+    if (fresh?.complete) await bridge.reconcile(freshDevices, true);
 
     await server.start();
     await writePairing(server, config, true);

@@ -65,10 +65,35 @@ type Hub struct {
 	devices map[string]Device
 	owner   map[string]Controller
 	subs    map[chan Device]struct{}
+	waiting map[string]bool // sources that have not published all their devices yet
 }
 
 func NewHub() *Hub {
-	return &Hub{devices: map[string]Device{}, owner: map[string]Controller{}, subs: map[chan Device]struct{}{}}
+	return &Hub{devices: map[string]Device{}, owner: map[string]Controller{}, subs: map[chan Device]struct{}{}, waiting: map[string]bool{}}
+}
+
+// Expect registers a device source (sHome, PC switch …) that has not yet
+// published all of its devices. Call it before serving the API.
+func (h *Hub) Expect(source string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.waiting[source] = true
+}
+
+// Ready marks a source as having published all of its devices once.
+func (h *Hub) Ready(source string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	delete(h.waiting, source)
+}
+
+// Complete reports whether every expected source is ready. Until then List
+// may be missing devices, so a reader must not take an absent device as removed
+// (right after a server restart the PC switch shows up seconds before sHome).
+func (h *Hub) Complete() bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return len(h.waiting) == 0
 }
 
 // Put stores a device and notifies subscribers if anything changed.

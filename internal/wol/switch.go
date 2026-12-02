@@ -43,6 +43,10 @@ type Switch struct {
 	once      sync.Once
 }
 
+// Source is the name this switch reports itself ready under (device.Hub.Ready)
+// after its first check.
+func (s *Switch) Source() string { return "wol/" + s.ID }
+
 // MagicPacket is 6 bytes of 0xFF followed by the MAC address 16 times.
 func MagicPacket(mac net.HardwareAddr) []byte {
 	p := bytes.Repeat([]byte{0xff}, 6)
@@ -93,6 +97,7 @@ func (s *Switch) Run(ctx context.Context) {
 			s.Log.Info("PC 상태", "up", up)
 		}
 		s.publish()
+		s.Hub.Ready(s.Source())
 
 		interval := s.Poll
 		if waking {

@@ -15,6 +15,15 @@ export interface Device {
 
 export type Command = Record<string, boolean | number | string>;
 
+/**
+ * GET /api/devices 결과. complete가 false면 서버가 막 켜져서 아직 모든 기기를 내보내지 못한 것이다.
+ * 이때 목록에 없는 기기는 늦는 것일 뿐이라 빠진 기기로 보면 안 된다. 값이 없는 옛 서버는 완전한 목록으로 본다.
+ */
+export interface DeviceList {
+    devices: Device[];
+    complete: boolean;
+}
+
 /** 서버가 명령을 거절했거나 응답이 이상할 때 */
 export class CommandError extends Error {}
 
@@ -87,15 +96,15 @@ export class SmartriaClient {
         return headers;
     }
 
-    async listDevices(): Promise<Device[]> {
+    async listDevices(): Promise<DeviceList> {
         const res = await fetch(`${this.baseUrl}/api/devices`, {
             headers: this.#headers({ Accept: "application/json" }),
             signal: AbortSignal.timeout(LIST_TIMEOUT_MS),
         });
         if (!res.ok) throw new Error(`GET /api/devices HTTP ${res.status}`);
-        const body = (await res.json()) as { devices?: unknown };
+        const body = (await res.json()) as { devices?: unknown; complete?: unknown };
         if (!Array.isArray(body.devices)) throw new Error("GET /api/devices 응답에 devices 배열이 없다");
-        return body.devices.filter(isDevice).map(normalize);
+        return { devices: body.devices.filter(isDevice).map(normalize), complete: body.complete !== false };
     }
 
     /** 명령을 보내고 서버가 돌려준 기기 상태를 받는다 */

@@ -357,6 +357,7 @@ func TestFirstPollPublishesAllAtOnce(t *testing.T) {
 	open := holdRequests(f, "/device/boiler/bl/all_state")
 	defer open()
 	hub := device.NewHub()
+	hub.Expect(Source)
 	a := &Adapter{C: c, Hub: hub, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Poll: time.Hour}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -372,8 +373,36 @@ func TestFirstPollPublishesAllAtOnce(t *testing.T) {
 	if ds := hub.List(); len(ds) != 0 {
 		t.Fatalf("hub shows %d devices in the middle of the first poll, want 0", len(ds))
 	}
+	// 다른 소스(PC 스위치)가 먼저 기기를 내보내도, sHome이 다 읽기 전에는 목록이 완전하지 않다고 알린다
+	if hub.Complete() {
+		t.Fatal("hub says complete before sHome published")
+	}
 	open()
 	waitFor(t, ctx, func() bool { return len(hub.List()) == 3 })
+	waitFor(t, ctx, hub.Complete)
+}
+
+func TestFailedFirstPollIsNotComplete(t *testing.T) {
+	f, c := newFake(t)
+	f.fail("device/fan/all_state")
+	hub := device.NewHub()
+	hub.Expect(Source)
+	a := &Adapter{C: c, Hub: hub, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Poll: 50 * time.Millisecond, pollFloor: time.Millisecond}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	go a.Run(ctx)
+	// 환기를 못 읽은 동안은 조명·난방이 보여도 완전한 목록이 아니다(환기가 빠진 것으로 보면 안 된다)
+	waitFor(t, ctx, func() bool { return len(hub.List()) == 2 })
+	time.Sleep(200 * time.Millisecond)
+	if hub.Complete() {
+		t.Fatal("complete although fan states were never read")
+	}
+	f.fail("")
+	waitFor(t, ctx, hub.Complete)
+	if len(hub.List()) != 3 {
+		t.Fatalf("hub has %d devices, want 3", len(hub.List()))
+	}
 }
 
 // holdRequests makes the fake hold requests whose path contains part until
