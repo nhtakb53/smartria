@@ -13,3 +13,4 @@
 - 2026-12-02 19:01 [Windows] Google Home에 브리지 등록. 기기가 모두 오프라인으로 보임
 - 2026-12-02 21:40 [Windows] 원인: KT 공유기가 IPv6 멀티캐스트를 막음(유니캐스트는 통과). Nest Hub를 이웃 표에 직접 넣자 연결되고 조명 앱·음성 제어 확인(`docs/research/08-home-network.md`). KT 2.4GHz MULTI-UNI 변환을 켬(효과 없음, 5GHz와 같게 둠)
 - 2026-12-02 22:30 [Windows] 상태 오락가락 수정(기기별 명령 대기열) 배포, `smartria-neighbor` 서비스 설치, Jetson을 ipTIME LAN으로 옮김. 재부팅 뒤 약 2분에 Nest Hub 재연결 확인. 다음: Google Home에서 기기 이름·방 정리, 음성 시험
+- 2026-12-02 23:05 [Windows] 작업을 집 PC로 일원화(Mac 세션 안 씀). 집 PC WOL이 안 되던 원인: ipTIME이 KT 아래 허브 모드라 밖에서 ipTIME 원격 PC 켜기에 닿지 않음. PC 쪽 빠른 시작·절전형 이더넷·Power Saving Mode 끔. Google Home "컴퓨터" 스위치(Jetson이 매직 패킷 발송) 배포, Jetson에서 보낸 매직 패킷이 PC 랜카드에 도착하는 것까지 확인. 다음: PC를 끄고 실제로 켜지는지 시험(BIOS ErP 확인)
