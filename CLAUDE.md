@@ -40,6 +40,21 @@ smartria(스마트리아)는 아파트 월패드 기기를 Google Nest Hub 음�
 | `experiments/hubcheck/` | Nest Hub 확인 도구(Go 별도 모듈). 사용법은 그 폴더 README |
 | `experiments/shomecheck/` | sHome 월패드 API 읽기 전용 확인 도구(Go 별도 모듈). 계정은 Mac의 `~/.config/smartria/shome.env` |
 
+## 여러 세션에서 같이 작업할 때
+
+Mac과 집 Windows PC의 Claude 세션이 이 저장소(`git@github.com:nhtakb53/smartria.git`, 공개)를 함께 쓴다.
+
+- 시작할 때 `git pull`, 작업을 마칠 때마다 작게 커밋하고 `git push`한다. 푸시가 거부되면 `git pull --rebase` 뒤 다시 푸시한다.
+- 맡는 영역을 나눠 같은 파일을 동시에 고치지 않는다.
+
+| 세션 | 맡는 일 |
+|---|---|
+| 집 Windows | Nest Hub 실험, 집 네트워크 확인, Google Home 등록과 음성 시험 |
+| Mac | Go 서버(`cmd/`, `internal/`), 브리지(`sidecar/`), Jetson 배포, 설계 문서 |
+
+- 무엇을 했는지는 `docs/progress.md` 맨 아래에 한 줄씩 남긴다. 형식은 `- 날짜 시각 [Mac|Windows] 한 일. 결과`.
+- 공개 저장소다. 계정, 비밀번호, 토큰, 페어링 코드, 회사 정보는 넣지 않는다. 그런 것은 각 기기의 `~/.config/smartria/`와 `private/`(git 제외)에 둔다. `private/`는 다른 기기에서 보이지 않는다.
+
 ## 일하는 원칙
 
 - 분석과 설계를 먼저 하고, 확인 실험으로 검증한 뒤 구현한다.
