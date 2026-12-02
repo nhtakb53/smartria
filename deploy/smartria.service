@@ -1,0 +1,14 @@
+[Unit]
+Description=smartria home server
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=nhtakb53
+ExecStart=/home/nhtakb53/smartria/bin/smartria -env /home/nhtakb53/.config/smartria/smartria.env
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

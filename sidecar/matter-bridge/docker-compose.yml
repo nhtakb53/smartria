@@ -1,0 +1,31 @@
+# 실행: docker compose --env-file ~/.config/smartria/smartria.env up -d --build
+# (env 파일에서 SMARTRIA_TOKEN을 읽는다. 저장소는 ./data, 처음에 mkdir -p data)
+
+services:
+  matter-bridge:
+    build: .
+    image: smartria-matter-bridge:latest
+    container_name: smartria-matter-bridge
+    # Matter는 mDNS 멀티캐스트와 IPv6를 쓰므로 호스트 네트워크가 필요하다
+    network_mode: host
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 15s
+    environment:
+      SMARTRIA_URL: ${SMARTRIA_URL:-http://127.0.0.1:8730}
+      SMARTRIA_TOKEN: ${SMARTRIA_TOKEN:-}
+      MATTER_STORAGE: /data
+      TZ: Asia/Seoul
+      # 페어링 코드. 기본값 20202021은 널리 알려진 테스트 값이라 운영에서는 env 파일에 무작위 값을 둔다
+      MATTER_PASSCODE: ${MATTER_PASSCODE:-20202021}
+      MATTER_DISCRIMINATOR: ${MATTER_DISCRIMINATOR:-3840}
+      # MATTER_PORT: "5540"
+      # MATTER_LOG_LEVEL: "info"
+      # MATTER_MDNS_NETWORKINTERFACE: "eth0"
+    volumes:
+      - ./data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

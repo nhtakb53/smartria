@@ -1,0 +1,15 @@
+# 공개하지 않는 메모
+private/
+
+# 빌드 결과, 실행 결과
+/smartria
+*.exe
+*.zip
+dist/
+*-results/
+node_modules/
+
+# 기기 상태, 개인 설정
+data/
+*.env
+.DS_Store

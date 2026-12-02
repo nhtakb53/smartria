@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>smartria hubcheck</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111418; color: #e8edf3; font: 20px/1.4 sans-serif; overflow: hidden; }
+  main { display: grid; grid-template-columns: 1fr 340px; gap: 20px; padding: 24px 28px; height: 100%; box-sizing: border-box; }
+  h1 { margin: 0 0 8px; font-size: 26px; color: #6cb4ff; }
+  #elapsed { font-size: 64px; font-weight: 700; letter-spacing: 1px; }
+  dl { display: grid; grid-template-columns: 150px 1fr; gap: 4px 12px; margin: 12px 0 0; font-size: 17px; }
+  dt { color: #8a96a3; }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  .ok { color: #7ee0a5; } .bad { color: #ff9aa8; } .wait { color: #f5d06f; }
+  aside { display: flex; flex-direction: column; gap: 14px; }
+  button { flex: 1; font: inherit; font-size: 24px; border: 0; border-radius: 14px; background: #24303d; color: #e8edf3; }
+  button:active { background: #36506b; }
+  #log { font: 13px/1.35 monospace; color: #8a96a3; max-height: 150px; overflow: hidden; margin-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>smartria 허브 점검</h1>
+    <div id="elapsed">00:00</div>
+    <dl>
+      <dt>모드</dt><dd id="mode"></dd>
+      <dt>Cast SDK</dt><dd id="sdk" class="wait">-</dd>
+      <dt>화면</dt><dd id="screen"></dd>
+      <dt>터치</dt><dd id="touch">0회</dd>
+      <dt>소리(자동)</dt><dd id="audioAuto" class="wait">-</dd>
+      <dt>소리(Cast 플레이어)</dt><dd id="audioCaf">-</dd>
+      <dt>소리(터치 후)</dt><dd id="audioTap">-</dd>
+      <dt>마이크</dt><dd id="mic" class="wait">-</dd>
+      <dt>보안 컨텍스트</dt><dd id="secure"></dd>
+    </dl>
+    <div id="log"></div>
+  </section>
+  <aside>
+    <button id="btnTouch">여기를 터치</button>
+    <button id="btnSound">소리 시험</button>
+    <button id="btnMic">마이크 시험</button>
+  </aside>
+</main>
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const MODE = params.get('mode') || 'funke';
+  const RUN = params.get('run') || '';
+  const SOUND = params.get('sound') !== '0';
+  const t0 = performance.now();
+  const $ = id => document.getElementById(id);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const AC = window.AudioContext || window.webkitAudioContext;
+
+  function report(kind, data) {
+    const body = JSON.stringify({ run: RUN, kind, data: data || {}, uptimeMs: Math.round(performance.now() - t0) });
+    try {
+      fetch('report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+    } catch (e) {}
+  }
+  function logLine(text) {
+    const el = $('log');
+    el.textContent = `${new Date().toTimeString().slice(0, 8)} ${text}\n` + el.textContent.slice(0, 2000);
+  }
+  function show(id, text, cls) {
+    const el = $(id);
+    el.textContent = text;
+    el.className = cls || '';
+  }
+
+  // ------------------------------------------------------------ 기본 정보
+  $('mode').textContent = MODE + (SOUND ? '' : ' (소리 끔)');
+  $('screen').textContent = `${innerWidth}x${innerHeight} @${devicePixelRatio}`;
+  show('secure', isSecureContext ? '예' : '아니오 (HTTP라 마이크 시험 불가)', isSecureContext ? 'ok' : 'bad');
+  setInterval(() => {
+    const s = Math.floor((performance.now() - t0) / 1000);
+    $('elapsed').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  }, 1000);
+
+  addEventListener('error', e => report('error', { message: String(e.message), src: e.filename, line: e.lineno }));
+  addEventListener('unhandledrejection', e => report('error', { message: 'rejection: ' + String(e.reason) }));
+  document.addEventListener('visibilitychange', () => report('visibility', { state: document.visibilityState }));
+  addEventListener('pagehide', () => {
+    const body = JSON.stringify({ run: RUN, kind: 'unload', data: {}, uptimeMs: Math.round(performance.now() - t0) });
+    navigator.sendBeacon && navigator.sendBeacon('report', new Blob([body], { type: 'application/json' }));
+  });
+  setInterval(() => report('alive', { visibility: document.visibilityState, focus: document.hasFocus() }), 30000);
+
+  report('load', { href: location.href, ua: navigator.userAgent, mode: MODE });
+
+  async function caps() {
+    const c = {};
+    const ua = navigator.userAgent;
+    c.ua = ua;
+    c.chrome = (ua.match(/Chrome\/([\d.]+)/) || [])[1] || null;
+    c.crkey = (ua.match(/CrKey\/([\d.]+)/) || [])[1] || null;
+    c.fuchsia = /Fuchsia/i.test(ua);
+    c.screen = { w: screen.width, h: screen.height, iw: innerWidth, ih: innerHeight, dpr: devicePixelRatio };
+    c.secureContext = isSecureContext;
+    c.cores = navigator.hardwareConcurrency || null;
+    c.memoryGB = navigator.deviceMemory || null;
+    c.languages = navigator.languages;
+    c.touchPoints = navigator.maxTouchPoints;
+    c.pointer = matchMedia('(pointer: coarse)').matches ? 'coarse' : matchMedia('(pointer: fine)').matches ? 'fine' : 'none';
+    c.wasm = typeof WebAssembly === 'object';
+    c.sharedArrayBuffer = typeof SharedArrayBuffer !== 'undefined';
+    for (const kind of ['webgl2', 'webgl']) {
+      try {
+        const gl = document.createElement('canvas').getContext(kind);
+        if (!gl) { c[kind] = { ok: false }; continue; }
+        const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+        c[kind] = { ok: true, renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), maxTexture: gl.getParameter(gl.MAX_TEXTURE_SIZE) };
+      } catch (e) { c[kind] = { ok: false, err: String(e) }; }
+    }
+    c.webgpu = { api: !!navigator.gpu };
+    if (navigator.gpu) {
+      try {
+        const a = await Promise.race([navigator.gpu.requestAdapter(), sleep(3000).then(() => 'timeout')]);
+        c.webgpu.adapter = a === 'timeout' ? 'timeout' : !!a;
+        if (a && a.info) c.webgpu.info = { vendor: a.info.vendor, architecture: a.info.architecture };
+      } catch (e) { c.webgpu.err = String(e); }
+    }
+    c.speechRecognition = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+    c.speechSynthesis = !!window.speechSynthesis;
+    if (window.speechSynthesis) {
+      const voices = await new Promise(r => {
+        const v = speechSynthesis.getVoices();
+        if (v.length) return r(v);
+        speechSynthesis.onvoiceschanged = () => r(speechSynthesis.getVoices());
+        setTimeout(() => r(speechSynthesis.getVoices()), 2500);
+      });
+      c.voiceCount = voices.length;
+      c.voices = voices.filter(v => /^(ko|en)/i.test(v.lang)).map(v => `${v.lang}:${v.name}${v.localService ? '' : '(remote)'}`).slice(0, 20);
+    }
+    c.mediaDevices = !!navigator.mediaDevices;
+    c.getUserMedia = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+    try {
+      const pol = document.permissionsPolicy || document.featurePolicy;
+      c.permissionsPolicyMic = pol && pol.allowsFeature ? pol.allowsFeature('microphone') : null;
+    } catch (e) { c.permissionsPolicyMic = 'err:' + e.name; }
+    try { c.micPermission = (await navigator.permissions.query({ name: 'microphone' })).state; } catch (e) { c.micPermission = 'err:' + e.name; }
+    if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+      try { c.devices = (await navigator.mediaDevices.enumerateDevices()).map(d => `${d.kind}:${d.label || '?'}`); } catch (e) { c.devices = 'err:' + e.name; }
+    }
+    c.websocket = typeof WebSocket === 'function';
+    c.wakeLock = 'wakeLock' in navigator;
+    c.audioContext = typeof AC === 'function';
+    try { localStorage.setItem('hubcheck', '1'); c.localStorage = true; } catch (e) { c.localStorage = false; }
+    return c;
+  }
+
+  // ------------------------------------------------------------ 소리
+  async function audioTest(label) {
+    const r = { label };
+    try {
+      const ac = new AC();
+      r.contextInitial = ac.state;
+      if (ac.state === 'suspended') await Promise.race([ac.resume(), sleep(1500)]);
+      r.contextAfterResume = ac.state;
+      if (ac.state === 'running') {
+        const o = ac.createOscillator(), g = ac.createGain();
+        g.gain.value = 0.05; o.frequency.value = 660;
+        o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.25);
+      }
+    } catch (e) { r.contextErr = `${e.name}: ${e.message}`; }
+    await sleep(400);
+    try {
+      const a = new Audio('tone.wav');
+      a.volume = 0.3;
+      await Promise.race([a.play(), sleep(4000).then(() => { throw new Error('timeout'); })]);
+      r.htmlAudio = 'played';
+    } catch (e) { r.htmlAudio = `${e.name}: ${e.message}`; }
+    if (window.speechSynthesis) {
+      r.speech = await new Promise(res => {
+        try {
+          const u = new SpeechSynthesisUtterance('스마트리아 점검');
+          u.lang = 'ko-KR'; u.volume = 0.3;
+          const ko = speechSynthesis.getVoices().find(v => /^ko/i.test(v.lang));
+          if (ko) u.voice = ko;
+          let started = false;
+          u.onstart = () => { started = true; };
+          u.onend = () => res(started ? 'spoke' : 'end-without-start');
+          u.onerror = e => res('error:' + e.error);
+          speechSynthesis.speak(u);
+          setTimeout(() => res(started ? 'started' : 'no-start-5s'), 5000);
+        } catch (e) { res('err:' + e.message); }
+      });
+    }
+    report('audio', r);
+    return r;
+  }
+  function audioText(r) {
+    return `ctx ${r.contextAfterResume || r.contextErr}, audio ${r.htmlAudio}, 음성 ${r.speech || '-'}`;
+  }
+
+  // ------------------------------------------------------------ 마이크
+  async function micTest(label) {
+    const r = { label, secureContext: isSecureContext };
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) {
+      r.result = isSecureContext ? 'no-api' : 'no-api(insecure)';
+      report('mic', r);
+      return r;
+    }
+    try {
+      const s = await Promise.race([
+        navigator.mediaDevices.getUserMedia({ audio: true, video: false }),
+        sleep(8000).then(() => { throw new Error('timeout 8s'); }),
+      ]);
+      r.result = 'granted';
+      r.tracks = s.getAudioTracks().map(t => ({ label: t.label, settings: t.getSettings ? t.getSettings() : null }));
+      try {
+        const ac = new AC();
+        const an = ac.createAnalyser();
+        ac.createMediaStreamSource(s).connect(an);
+        const buf = new Float32Array(an.fftSize);
+        let peak = 0;
+        const end = performance.now() + 1500;
+        while (performance.now() < end) {
+          an.getFloatTimeDomainData(buf);
+          for (const v of buf) peak = Math.max(peak, Math.abs(v));
+          await sleep(50);
+        }
+        r.peakLevel = Number(peak.toFixed(4));
+      } catch (e) { r.levelErr = String(e); }
+      s.getTracks().forEach(t => t.stop());
+    } catch (e) {
+      r.result = 'denied';
+      r.err = `${e.name}: ${e.message}`;
+    }
+    report('mic', r);
+    return r;
+  }
+
+  // ------------------------------------------------------------ 터치
+  const touches = { pointerdown: 0, touchstart: 0, click: 0 };
+  let total = 0;
+  for (const type of Object.keys(touches)) {
+    addEventListener(type, e => {
+      touches[type]++;
+      if (type === 'pointerdown') total++;
+      $('touch').textContent = `${total}회 (pointer ${touches.pointerdown}, touch ${touches.touchstart}, click ${touches.click})`;
+      if (touches[type] <= 3 || touches[type] % 10 === 0) {
+        report('touch', { type, total, counts: { ...touches }, x: Math.round(e.clientX || 0), y: Math.round(e.clientY || 0), target: e.target && e.target.id });
+      }
+    }, true);
+  }
+  addEventListener('contextmenu', e => e.preventDefault());
+  $('btnSound').addEventListener('click', async () => {
+    show('audioTap', '시험 중...', 'wait');
+    const r = await audioTest('after-tap');
+    show('audioTap', audioText(r), r.htmlAudio === 'played' ? 'ok' : 'bad');
+  });
+  $('btnMic').addEventListener('click', async () => {
+    show('mic', '시험 중...', 'wait');
+    const r = await micTest('after-tap');
+    show('mic', `${r.result} ${r.err || ''} ${r.peakLevel != null ? 'peak ' + r.peakLevel : ''}`, r.result === 'granted' ? 'ok' : 'bad');
+  });
+
+  // ------------------------------------------------------------ Cast SDK
+  function hideOverlays() {
+    document.querySelectorAll('touch-controls').forEach(el => el.style.setProperty('display', 'none', 'important'));
+  }
+  function startCast() {
+    if (MODE === 'none') { show('sdk', '사용 안 함(none)'); report('sdk', { event: 'skipped' }); return; }
+    if (!/CrKey/.test(navigator.userAgent)) { show('sdk', 'Cast 기기 아님'); report('sdk', { event: 'not-cast-device' }); return; }
+    const sdk = document.createElement('script');
+    sdk.src = 'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js';
+    sdk.onerror = () => { show('sdk', 'SDK 로드 실패', 'bad'); report('sdk', { event: 'load-failed' }); };
+    sdk.onload = () => {
+      try {
+        const ctx = cast.framework.CastReceiverContext.getInstance();
+        const ET = cast.framework.system.EventType;
+        ['READY', 'SHUTDOWN', 'SENDER_CONNECTED', 'SENDER_DISCONNECTED', 'ERROR', 'SYSTEM_VOLUME_CHANGED',
+         'VISIBILITY_CHANGED', 'STANDBY_CHANGED', 'FEEDBACK_STARTED'].filter(k => ET[k]).forEach(k => {
+          ctx.addEventListener(ET[k], e => {
+            const d = {};
+            for (const f of ['senderId', 'reason', 'isVisible', 'isStandby', 'userAgent']) if (e && e[f] !== undefined) d[f] = e[f];
+            report('sdk', { event: k, ...d });
+            logLine('SDK ' + k);
+          });
+        });
+        try { ctx.addCustomMessageListener('urn:x-cast:kr.smartria', e => report('custom', { data: e.data, senderId: e.senderId })); } catch (e) {}
+
+        const opts = new cast.framework.CastReceiverOptions();
+        opts.disableIdleTimeout = true;
+        opts.statusText = 'smartria hubcheck';
+        if (MODE === 'funke' || MODE === 'both') opts.touchScreenOptimizedApp = true;
+        if (MODE === 'funke') opts.skipPlayersLoad = true;
+        if (MODE === 'cattfix' || MODE === 'both') {
+          const player = document.createElement('cast-media-player');
+          player.style.display = 'none';
+          document.body.append(player);
+          ctx.addEventListener(ET.READY, async () => {
+            if (SOUND) await cafAudioTest(ctx);
+            dummyMedia(ctx);
+          });
+        }
+        ctx.start(opts);
+        hideOverlays();
+        new MutationObserver(hideOverlays).observe(document.body, { childList: true, subtree: true });
+        show('sdk', `시작 (v${cast.framework.VERSION || '?'})`, 'ok');
+        report('sdk', { event: 'started', version: cast.framework.VERSION || null, mode: MODE });
+        setTimeout(() => {
+          try { report('sdk', { event: 'capabilities', caps: ctx.getDeviceCapabilities() }); } catch (e) {}
+        }, 3000);
+      } catch (e) {
+        show('sdk', '오류: ' + e.message, 'bad');
+        report('sdk', { event: 'start-error', message: e.message });
+      }
+    };
+    document.head.appendChild(sdk);
+  }
+  // Cast 미디어 플레이어로 소리를 내면 브라우저 자동 재생 제한을 피하는지 본다.
+  function cafAudioTest(ctx) {
+    return new Promise(resolve => {
+      const r = { label: 'caf-player-no-gesture', events: [] };
+      const done = result => {
+        if (r.result) return;
+        r.result = result;
+        report('audio', r);
+        show('audioCaf', `${result} [${r.events.join(',')}]${r.error ? ' ' + r.error : ''}`, result === 'playing' ? 'ok' : 'bad');
+        setTimeout(() => resolve(r), 1500);
+      };
+      try {
+        const pm = ctx.getPlayerManager();
+        const EV = cast.framework.events.EventType;
+        ['PLAYING', 'ERROR', 'MEDIA_FINISHED', 'ENDED', 'PAUSE', 'BUFFERING', 'LOAD_START'].filter(k => EV[k]).forEach(k => {
+          pm.addEventListener(EV[k], e => {
+            if (r.result) return;
+            r.events.push(k);
+            if (k === 'PLAYING') done('playing');
+            if (k === 'ERROR') { r.error = String((e && (e.detailedErrorCode || e.error || e.reason)) || ''); done('error'); }
+          });
+        });
+        const req = new cast.framework.messages.LoadRequestData();
+        req.autoplay = true;
+        req.media = new cast.framework.messages.MediaInformation();
+        req.media.contentId = new URL('tone.wav', location.href).href;
+        req.media.contentType = 'audio/wav';
+        req.media.streamType = cast.framework.messages.StreamType.BUFFERED;
+        show('audioCaf', '시험 중...', 'wait');
+        const p = pm.load(req);
+        if (p && p.then) p.then(() => { r.loadPromise = 'resolved'; }, e => { r.loadPromise = 'rejected:' + String((e && (e.reason || e.type)) || e); });
+      } catch (e) {
+        r.error = e.message;
+        done('exception');
+      }
+      setTimeout(() => done('no-playing-6s'), 6000);
+    });
+  }
+  function dummyMedia(ctx) {
+    try {
+      const req = new cast.framework.messages.LoadRequestData();
+      req.autoplay = true;
+      req.media = new cast.framework.messages.MediaInformation();
+      req.media.contentId = new URL('dummy.png', location.href).href;
+      req.media.contentType = 'image/png';
+      req.media.streamType = cast.framework.messages.StreamType.NONE;
+      const meta = new cast.framework.messages.GenericMediaMetadata();
+      meta.title = 'smartria ' + new Date().toTimeString().slice(0, 8);
+      req.media.metadata = meta;
+      ctx.getPlayerManager().load(req);
+      report('sdk', { event: 'dummy-media' });
+    } catch (e) { report('sdk', { event: 'dummy-media-error', message: e.message }); }
+    setTimeout(() => dummyMedia(ctx), 9 * 60 * 1000);
+  }
+
+  // ------------------------------------------------------------ 순서
+  startCast();
+  (async () => {
+    await sleep(2000);
+    const c = await caps();
+    report('caps', c);
+    logLine(`Chrome ${c.chrome} CrKey ${c.crkey} WebGL2 ${c.webgl2 && c.webgl2.ok} WebGPU ${c.webgpu.adapter}`);
+    if (SOUND) {
+      show('audioAuto', '시험 중...', 'wait');
+      const r = await audioTest('auto-no-gesture');
+      show('audioAuto', audioText(r), r.htmlAudio === 'played' ? 'ok' : 'bad');
+    } else {
+      show('audioAuto', '건너뜀(소리 끔)');
+    }
+    const m = await micTest('auto-no-gesture');
+    show('mic', `${m.result} ${m.err || ''} ${m.peakLevel != null ? 'peak ' + m.peakLevel : ''}`, m.result === 'granted' ? 'ok' : 'bad');
+  })();
+})();
+</script>
+</body>
+</html>
