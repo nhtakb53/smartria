@@ -23,8 +23,8 @@ smartria(스마트리아)는 아파트 월패드 기기를 Google Nest Hub 음�
 | 장비 | 접속 | 메모 |
 |---|---|---|
 | Nest Hub 2세대 "네스트허브" | 집 LAN(172.30.1.23) | Cast 8009 |
-| Jetson Xavier NX 8GB | 집 LAN(172.30.1.33, ipTIME 아래 유선). `ssh smartria` (Mac의 `~/.ssh/config`) | JetPack 5.1.8, Ubuntu 20.04, 계정 `nhtakb53`. 비밀번호는 Mac의 `~/.config/smartria/jetson.txt` |
-| 집 Windows 11 PC | 원격 데스크톱 | Hub 실험(hubcheck)을 돌린 곳 |
+| Jetson Xavier NX 8GB | 집 LAN(172.30.1.33, ipTIME 아래 유선). 집 PC에서 `ssh nhtakb53@172.30.1.33` | JetPack 5.1.8, Ubuntu 20.04, 계정 `nhtakb53`. 비밀번호는 집 PC의 `~/.config/smartria/jetson.txt`. SSH 키는 없고 sudo는 비밀번호가 필요하다 |
+| 집 Windows 11 PC | 원격 데스크톱 | 작업 PC(2026-12-02부터). Go(winget), Node 24. Docker 없음 |
 
 
 ## 폴더
@@ -40,27 +40,20 @@ smartria(스마트리아)는 아파트 월패드 기기를 Google Nest Hub 음�
 | `docs/design.md` | 설계 초안 |
 | `docs/research/` | 조사와 실측 결과 |
 | `experiments/hubcheck/` | Nest Hub 확인 도구(Go 별도 모듈). 사용법은 그 폴더 README |
-| `experiments/shomecheck/` | sHome 월패드 API 읽기 전용 확인 도구(Go 별도 모듈). 계정은 Mac의 `~/.config/smartria/shome.env` |
+| `experiments/shomecheck/` | sHome 월패드 API 읽기 전용 확인 도구(Go 별도 모듈). 계정은 집 PC의 `~/.config/smartria/shome.env` |
 
-## 여러 세션에서 같이 작업할 때
+## 작업 장소와 저장소
 
-Mac과 집 Windows PC의 Claude 세션이 이 저장소(`git@github.com:nhtakb53/smartria.git`, 공개)를 함께 쓴다.
+2026-12-02부터 집 Windows PC에서만 작업한다. Mac 세션은 쓰지 않는다. 저장소는 `git@github.com:nhtakb53/smartria.git`(공개).
 
-- 시작할 때 `git pull`, 작업을 마칠 때마다 작게 커밋하고 `git push`한다. 푸시가 거부되면 `git pull --rebase` 뒤 다시 푸시한다.
-- 맡는 영역을 나눠 같은 파일을 동시에 고치지 않는다.
-
-| 세션 | 맡는 일 |
-|---|---|
-| 집 Windows | Nest Hub 실험, 집 네트워크 확인, Google Home 등록과 음성 시험 |
-| Mac | Go 서버(`cmd/`, `internal/`), 브리지(`sidecar/`), Jetson 배포, 설계 문서 |
-
-- 무엇을 했는지는 `docs/progress.md` 맨 아래에 한 줄씩 남긴다. 형식은 `- 날짜 시각 [Mac|Windows] 한 일. 결과`.
-- 공개 저장소다. 계정, 비밀번호, 토큰, 페어링 코드, 회사 정보는 넣지 않는다. 그런 것은 각 기기의 `~/.config/smartria/`와 `private/`(git 제외)에 둔다. `private/`는 다른 기기에서 보이지 않는다.
+- 시작할 때 `git pull`, 작업을 마칠 때마다 작게 커밋하고 `main`에 `git push`한다. 푸시가 거부되면 `git pull --rebase` 뒤 다시 푸시한다.
+- 무엇을 했는지는 `docs/progress.md` 맨 아래에 한 줄씩 남긴다. 형식은 `- 날짜 시각 [Windows] 한 일. 결과`.
+- 공개 저장소다. 계정, 비밀번호, 토큰, 페어링 코드, 회사 정보, 와이파이 이름, 기기 MAC 주소는 넣지 않는다. 그런 것은 집 PC의 `~/.config/smartria/`와 `private/`(git 제외)에 둔다. Mac에서 만든 `private/`와 sHome 원본 응답은 Mac에만 있다.
 
 ## 일하는 원칙
 
 - 분석과 설계를 먼저 하고, 확인 실험으로 검증한 뒤 구현한다.
 - 장비를 지우거나 덮어쓰는 일은 백업과 검증을 먼저 하고, 실행 직전에 사용자에게 확인받는다.
 - 비공식 API(sHome 등)는 서버에 부담을 주지 않게 쓴다. 폴링 간격을 넉넉히 두고, 로그인 실패 시 자동 재시도를 멈춘다.
-- 계정, 비밀번호, 토큰은 저장소와 채팅에 넣지 않는다. Mac은 `~/.config/smartria/`, Jetson은 `secrets.env`에 둔다.
+- 계정, 비밀번호, 토큰은 저장소와 채팅에 넣지 않는다. 집 PC는 `~/.config/smartria/`, Jetson은 `~/.config/smartria/smartria.env`에 둔다.
 - 문서는 한국어로 담백하게 쓴다. 확인한 사실과 추정을 나누고, 못 찾은 것은 못 찾았다고 쓴다.

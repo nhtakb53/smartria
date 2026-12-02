@@ -65,7 +65,7 @@
 
 - **로그인 성공.** 참고 구현과 같은 파라미터와 서명(`IHRESTAPI` + SHA-512), 헤더 `X-APP-VERSION: 3.1.48`로 통과했다. `result=0`, `loginDuplicated=false`.
 - **신형(MHPS) 세대.** `isMhpsUser=1`, `needMhpsReg=0`.
-- 기기 ID는 Mac의 `~/.config/smartria/shome-device-id`에 고정했다. 계정의 기기 8대 중 하나를 쓴다.
+- 기기 ID는 `~/.config/smartria/shome-device-id`에 고정했다(처음 Mac, 지금은 집 PC에 둔다). 계정의 기기 8대 중 하나를 쓴다.
 - 조회한 모든 엔드포인트가 HTTP 200이었다. 원본 응답은 Mac의 `experiments/shomecheck/shomecheck-results/20261202-150131/`(저장소 제외, 개인정보 포함)에 있다.
 
 ### 우리 집 기기 (`device/all_list`)
