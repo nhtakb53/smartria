@@ -27,6 +27,7 @@ import (
 	"io"
 	"net"
 	"strconv"
+	"sync"
 	"time"
 )
 
@@ -51,10 +52,25 @@ var header34 = append([]byte("3.4"), make([]byte, 12)...)
 
 // Device is one Tuya device on the LAN.
 type Device struct {
-	Addr string // host:port, port is normally 6668
+	Addr string // host:port, port is normally 6668; change it with SetAddr once in use
 	Key  []byte // 16-byte local key
 	// Timeout for one exchange. Default 5s.
 	Timeout time.Duration
+
+	mu sync.Mutex
+}
+
+// SetAddr changes the address (after the device got a new IP from DHCP).
+func (d *Device) SetAddr(addr string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.Addr = addr
+}
+
+func (d *Device) addr() string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.Addr
 }
 
 // Status reads all data points ("dps"), keyed by DP number.
@@ -166,7 +182,7 @@ func (d *Device) session(ctx context.Context, fn func(*session) error) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*timeout)
 	defer cancel()
-	conn, err := (&net.Dialer{Timeout: timeout}).DialContext(ctx, "tcp", d.Addr)
+	conn, err := (&net.Dialer{Timeout: timeout}).DialContext(ctx, "tcp", d.addr())
 	if err != nil {
 		return fmt.Errorf("tuya: %w", err)
 	}

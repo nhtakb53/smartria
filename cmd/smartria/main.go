@@ -20,7 +20,9 @@ import (
 	"time"
 
 	"github.com/nhtakb53/smartria/internal/device"
+	"github.com/nhtakb53/smartria/internal/feeder"
 	"github.com/nhtakb53/smartria/internal/shome"
+	"github.com/nhtakb53/smartria/internal/tuya"
 	"github.com/nhtakb53/smartria/internal/web"
 	"github.com/nhtakb53/smartria/internal/wol"
 )
@@ -119,6 +121,39 @@ func run(envPath, cfgDir string, log *slog.Logger) error {
 		pc := &wol.Switch{ID: "pc", Name: name, MAC: hw, Probe: env["PC_PROBE"], Broadcast: bcast, Hub: hub, Log: log.With("src", "wol")}
 		hub.Expect(pc.Source())
 		go pc.Run(ctx)
+	}
+
+	// 자동급식기(Tuya, 집 안 직접 제어). FEEDER_KEY가 있을 때만 켠다.
+	if key := env["FEEDER_KEY"]; key != "" {
+		spec := env["FEEDER_BUTTONS"] // 스위치마다 급식 횟수, 예: "5" 또는 "1,3,5"
+		if spec == "" {
+			spec = "5"
+		}
+		buttons, err := feeder.ParseButtons(spec)
+		if err != nil {
+			return fmt.Errorf("FEEDER_BUTTONS: %w", err)
+		}
+		if env["FEEDER_ID"] == "" && env["FEEDER_ADDR"] == "" {
+			return errors.New("FEEDER_ID(주소를 찾을 때 쓴다)나 FEEDER_ADDR(host:6668)가 설정 파일에 없다")
+		}
+		dev := &tuya.Device{Addr: env["FEEDER_ADDR"], Key: []byte(key)}
+		flog := log.With("src", "feeder")
+		fd := &feeder.Feeder{Dev: dev, Name: env["FEEDER_NAME"], Buttons: buttons, Hub: hub, Log: flog}
+		if id := env["FEEDER_ID"]; id != "" {
+			// DHCP로 주소가 바뀌면 급식기의 UDP 알림으로 새 주소를 찾는다
+			fd.Relocate = func(ctx context.Context) error {
+				ip, err := tuya.Discover(ctx, id)
+				if err != nil {
+					return err
+				}
+				addr := net.JoinHostPort(ip, "6668")
+				dev.SetAddr(addr)
+				flog.Info("급식기 주소", "addr", addr)
+				return nil
+			}
+		}
+		hub.Expect(fd.Source())
+		go fd.Run(ctx)
 	}
 
 	srv := &http.Server{
