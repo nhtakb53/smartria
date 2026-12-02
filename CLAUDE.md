@@ -41,6 +41,7 @@ smartria(스마트리아)는 아파트 월패드 기기를 Google Nest Hub 음�
 | `docs/research/` | 조사와 실측 결과 |
 | `experiments/hubcheck/` | Nest Hub 확인 도구(Go 별도 모듈). 사용법은 그 폴더 README |
 | `experiments/shomecheck/` | sHome 월패드 API 읽기 전용 확인 도구(Go 별도 모듈). 계정은 집 PC의 `~/.config/smartria/shome.env` |
+| `experiments/tuyacheck/` | Tuya 클라우드에서 스마트라이프 기기(급식기 등)의 로컬 키와 기능 목록을 받는 읽기 전용 도구(Go 별도 모듈). 설정 `~/.config/smartria/tuya.env`, 결과 `~/.config/smartria/tuya-devices.json` |
 
 ## 작업 장소와 저장소
 
