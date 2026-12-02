@@ -8,3 +8,8 @@
 - 2026-12-02 [Mac] Go 서버와 Matter 브리지를 Jetson에 배포. Matter 명령으로 실제 조명 켜기·끄기 확인(7.7초, 9.1초)
 - 2026-12-02 [Mac] 이름을 smartria로 바꾸고 GitHub(공개)에 첫 커밋. Jetson 서비스와 장비 이름도 smartria로 전환
 - 2026-12-02 16:10 [Mac] 두 세션 협업 규칙을 CLAUDE.md에 추가. 다음: 집에서 Google Home에 브리지 등록(`docs/home-setup.md`)
+- 2026-12-02 17:00 [Windows] 집 PC에 Go(winget) 설치, 서버·브리지를 PC에서 임시로 돌려 조명 제어 시험. sHome 로그인 잠금 방지(거절되면 다시 시도하지 않고 멈춤), 조명·난방은 바로 보내고 환기만 미리 읽기, 폴링 1분, 첫 폴링을 한꺼번에 내보내기(서버 재시작 때 브리지가 기기를 빠진 것으로 보던 문제)
+- 2026-12-02 18:55 [Windows] Jetson을 집 LAN(172.30.1.33)에 연결하고 위 코드 배포(이전 파일은 `~/smartria/backup/20261202-before-344558b`), `POLL_SECONDS` 30→60. 집 PC의 서버·브리지는 끔
+- 2026-12-02 19:01 [Windows] Google Home에 브리지 등록. 기기가 모두 오프라인으로 보임
+- 2026-12-02 21:40 [Windows] 원인: KT 공유기가 IPv6 멀티캐스트를 막음(유니캐스트는 통과). Nest Hub를 이웃 표에 직접 넣자 연결되고 조명 앱·음성 제어 확인(`docs/research/08-home-network.md`). KT 2.4GHz MULTI-UNI 변환을 켬(효과 없음, 5GHz와 같게 둠)
+- 2026-12-02 22:30 [Windows] 상태 오락가락 수정(기기별 명령 대기열) 배포, `smartria-neighbor` 서비스 설치, Jetson을 ipTIME LAN으로 옮김. 재부팅 뒤 약 2분에 Nest Hub 재연결 확인. 다음: Google Home에서 기기 이름·방 정리, 음성 시험
