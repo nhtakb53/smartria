@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -20,6 +22,7 @@ import (
 	"github.com/nhtakb53/smartria/internal/device"
 	"github.com/nhtakb53/smartria/internal/shome"
 	"github.com/nhtakb53/smartria/internal/web"
+	"github.com/nhtakb53/smartria/internal/wol"
 )
 
 func main() {
@@ -91,6 +94,29 @@ func run(envPath, cfgDir string, log *slog.Logger) error {
 		Names: names,
 	}
 	go ad.Run(ctx)
+
+	// PC 켜기(Wake-on-LAN). PC_WOL_MAC이 있을 때만 켠다.
+	if mac := env["PC_WOL_MAC"]; mac != "" {
+		hw, err := net.ParseMAC(mac)
+		if err != nil || len(hw) != 6 {
+			return fmt.Errorf("PC_WOL_MAC %q를 읽지 못했다: %v", mac, err)
+		}
+		if env["PC_PROBE"] == "" {
+			return errors.New("PC_PROBE 이(가) 설정 파일에 없다. PC가 켜져 있을 때 접속되는 host:port(예: 원격 데스크톱 포트)")
+		}
+		name := env["PC_NAME"]
+		if name == "" {
+			name = "컴퓨터"
+		}
+		var bcast []string
+		for _, a := range strings.Split(env["PC_WOL_BROADCAST"], ",") {
+			if a = strings.TrimSpace(a); a != "" {
+				bcast = append(bcast, a)
+			}
+		}
+		pc := &wol.Switch{ID: "pc", Name: name, MAC: hw, Probe: env["PC_PROBE"], Broadcast: bcast, Hub: hub, Log: log.With("src", "wol")}
+		go pc.Run(ctx)
+	}
 
 	srv := &http.Server{
 		Addr:              addr,

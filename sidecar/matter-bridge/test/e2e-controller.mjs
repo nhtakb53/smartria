@@ -245,6 +245,28 @@ console.log(`${ts()} --- fan percentSetting 0 turns off`);
 await fan.setStateOf("fanControl", { percentSetting: 0 });
 check(!!(await waitFor(async () => (await mockDevices())["fan-01"].state.on === false, 15000)), "mock fan off via pct 0");
 
+// ---- 스위치(PC 켜기): 켜기만 되고 끄기는 서버가 거절한다
+const pc = all["pc"];
+check(!!pc, "switch endpoint (pc) visible");
+if (pc) {
+    const types = pc.stateOf("descriptor").deviceTypeList.map(d => d.deviceType);
+    check(types.includes(0x10a), "pc is an OnOffPlugInUnit (0x010a)", types.map(t => `0x${t.toString(16)}`).join(","));
+    console.log(`${ts()} --- pc on`);
+    before = (await mockCommands()).length;
+    await pc.commandsOf("onOff").on();
+    check(!!(await waitFor(async () => (await mockDevices())["pc"].state.on === true, 15000)), "mock pc on");
+    cmds = await newCommands();
+    check(cmds.length === 1 && JSON.stringify(cmds[0].command) === '{"on":true}', "single POST {on:true} for pc", JSON.stringify(cmds.map(c => c.command)));
+    console.log(`${ts()} --- pc off (rejected by server)`);
+    before = (await mockCommands()).length;
+    await pc.commandsOf("onOff").off();
+    // 모의 서버는 거절한 명령도 기록한다. 끄기가 서버에 닿은 것을 본 뒤에 되돌아왔는지 본다
+    check(!!(await waitFor(async () => (await newCommands()).some(c => c.id === "pc" && c.command.on === false), 5000)), "pc off reached the server");
+    await sleep(500);
+    check(!!(await waitFor(() => pc.stateOf("onOff").onOff === true, 5000)), "controller pc back to on after the server refused off");
+    check(!!(await waitFor(async () => (await mockDevices())["pc"].state.on === true, 2000)), "mock pc still on");
+}
+
 console.log(`${ts()} --- final command list`);
 for (const c of await mockCommands()) console.log(`   ${c.at} ${c.id} ${JSON.stringify(c.command)}`);
 console.log(`${ts()} done, failures=${failures}`);

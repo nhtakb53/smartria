@@ -25,6 +25,7 @@ smartria 서버가 다루는 월패드 기기(조명, 난방, 환기)를 Matter 
 |---|---|---|---|
 | light | OnOffLight (0x0100) | OnOff | `{"on":…}` |
 | heater | Thermostat (0x0301), Heating만 | ControlSequenceOfOperation HeatingOnly, SystemMode Off/Heat, LocalTemperature = current×100, OccupiedHeatingSetpoint = target×100, 설정 범위 = min~max. ThermostatUserInterfaceConfiguration(섭씨) | SystemMode → `{"on":…}`, 설정 온도 쓰기와 SetpointRaiseLower → `{"target":정수}` |
+| switch | OnOffPlugInUnit (0x010A) | OnOff | `{"on":…}`. PC 켜기는 켜기만 되고 끄기는 서버가 거절한다(화면은 서버 값으로 돌아간다) |
 | fan | Fan (0x002B) | FanControl(MultiSpeed, Step), FanModeSequence OffLowMedHigh, SpeedMax 3, 퍼센트 low 33 / medium 66 / high 100 / 꺼짐 0, OnOff | 끄기 → `{"on":false}`, 단 선택 → `{"speed":…}`, OnOff 켜기 → `{"on":true}` |
 
 모든 기기에 BridgedDeviceBasicInformation이 붙는다. nodeLabel은 기기 이름(32바이트까지), reachable은 online, uniqueId는 `smartria-<기기 id>`다.
