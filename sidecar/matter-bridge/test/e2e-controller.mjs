@@ -125,6 +125,18 @@ check(!!(await waitFor(() => light3.stateOf("bridgedDeviceBasicInformation").rea
 await mockSet("light-03", { online: true });
 check(!!(await waitFor(() => light3.stateOf("bridgedDeviceBasicInformation").reachable === true, 5000)), "light-03 reachable true again");
 
+// ---- 같은 값 명령도 서버로 간다. 브리지 상태는 벽 스위치 때문에 늦을 수 있어서 판단은 서버가 기기를 읽고 한다
+console.log(`${ts()} --- light-04 Off while the bridge already shows off`);
+const light4 = all["light-04"];
+before = (await mockCommands()).length;
+check(light4.stateOf("onOff").onOff === false, "light-04 starts off");
+await light4.commandsOf("onOff").off();
+check(
+    !!(await waitFor(async () => (await newCommands()).some(c => c.id === "light-04" && JSON.stringify(c.command) === '{"on":false}'), 5000)),
+    "same-value Off still reaches the server",
+    JSON.stringify(await newCommands()),
+);
+
 // ---- 난방
 console.log(`${ts()} --- heater: initial`);
 const th = () => heater.stateOf("thermostat");

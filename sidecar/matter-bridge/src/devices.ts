@@ -4,6 +4,9 @@
 // - 서버 상태(SSE, 명령 응답) -> update() -> Matter 속성. 로컬 쓰기라 명령으로 되돌아가지 않는다.
 // - Matter 컨트롤러의 쓰기(원격) -> request() -> 잠깐 모았다가 서버에 명령.
 //   명령은 몇 초 뒤에 실제로 적용되므로 보낸 값을 낙관적으로 보여 주고, 서버가 확인하거나 유지 시간이 지나면 서버 값으로 돌아간다.
+// - 브리지가 보는 상태는 벽 스위치 때문에 최대 폴링 간격만큼 늦을 수 있다. 그래서 같은 값 요청도 서버로 넘긴다.
+//   서버는 조명과 난방을 바로 보내고(값 자체라 같은 값이어도 해가 없다), 환기는 기기를 읽어 이미 그 상태면 보내지 않는다.
+//   on/off는 속성 변경 이벤트가 같은 값이면 나오지 않으므로 명령 자체(On, Off, Toggle 등)를 가로챈다.
 
 import { createHash } from "node:crypto";
 import { Endpoint, type ActionContext } from "@matter/main";
@@ -87,6 +90,40 @@ function clamp(value: number, min: number, max: number) {
 }
 
 // ---------------------------------------------------------------------------
+// on/off 명령 가로채기
+//
+// matter.js는 속성 값이 실제로 바뀔 때만 onOff$Changed를 낸다. 브리지가 꺼짐으로 알고 있는 불에 Off가 오면
+// 아무 이벤트도 없어서 서버까지 가지 않는다. 그래서 명령 처리기를 덮어써서 받은 명령을 그대로 어댑터에 알린다.
+// Toggle, OffWithEffect, OnWithTimedOff 등도 내부에서 on()/off()를 부르므로 함께 잡힌다.
+
+/** 엔드포인트 id -> 컨트롤러가 보낸 on/off 명령을 받는 함수 */
+const onOffCommands = new Map<string, (on: boolean) => void>();
+
+class LightOnOffServer extends OnOffServer.with("Lighting") {
+    override async on() {
+        await super.on();
+        onOffCommands.get(this.endpoint.id)?.(true);
+    }
+
+    override async off() {
+        await super.off();
+        onOffCommands.get(this.endpoint.id)?.(false);
+    }
+}
+
+class FanOnOffServer extends OnOffServer {
+    override async on() {
+        await super.on();
+        onOffCommands.get(this.endpoint.id)?.(true);
+    }
+
+    override async off() {
+        await super.off();
+        onOffCommands.get(this.endpoint.id)?.(false);
+    }
+}
+
+// ---------------------------------------------------------------------------
 // 어댑터 공통 부분
 
 interface Planned<S> {
@@ -133,8 +170,11 @@ export abstract class BridgedDevice<S extends object = object> {
 
     /** 서버 상태를 S로 읽는다 */
     protected abstract parse(state: Record<string, unknown>): S;
-    /** 요청을 명령 목록으로 바꾼다. expected와 같은 값은 보내지 않는다 */
-    protected abstract plan(changes: Partial<S>, expected: S): Planned<S>[];
+    /**
+     * 요청을 명령 목록으로 바꾼다. 브리지가 아는 상태와 같아도 보낸다.
+     * 브리지 상태는 늦을 수 있어서, 보낼지 말지는 서버가 정한다.
+     */
+    protected abstract plan(changes: Partial<S>): Planned<S>[];
     /** 보여 줄 상태를 Matter 속성에 쓴다 */
     protected abstract render(view: S, device: Device): Promise<void>;
     /** 컨트롤러 쓰기 이벤트를 연결한다 */
@@ -203,8 +243,7 @@ export abstract class BridgedDevice<S extends object = object> {
 
     async #send(changes: Partial<S>) {
         if (this.#closed) return;
-        const expected = { ...this.parse(this.#server.state), ...this.#sent };
-        const planned = this.plan(changes, expected);
+        const planned = this.plan(changes);
         if (planned.length === 0) {
             this.scheduleRender();
             return;
@@ -284,6 +323,16 @@ export abstract class BridgedDevice<S extends object = object> {
         this.#closed = true;
         clearTimeout(this.#flushTimer);
         clearTimeout(this.#holdTimer);
+        const id = this.endpoint.id;
+        if (this.#onOffCommand && onOffCommands.get(id) === this.#onOffCommand) onOffCommands.delete(id);
+    }
+
+    #onOffCommand?: (on: boolean) => void;
+
+    /** 컨트롤러의 on/off 명령을 값이 같아도 받는다(조명, 환기) */
+    protected listenOnOffCommands(handler: (on: boolean) => void) {
+        this.#onOffCommand = handler;
+        onOffCommands.set(this.endpoint.id, handler);
     }
 }
 
@@ -294,7 +343,7 @@ interface LightState {
     on: boolean;
 }
 
-const LightType = OnOffLightDevice.with(BridgedDeviceBasicInformationServer);
+const LightType = OnOffLightDevice.with(BridgedDeviceBasicInformationServer, LightOnOffServer);
 
 class LightAdapter extends BridgedDevice<LightState> {
     readonly endpoint: Endpoint<typeof LightType>;
@@ -315,8 +364,8 @@ class LightAdapter extends BridgedDevice<LightState> {
         return { on: bool(state.on) };
     }
 
-    protected plan(changes: Partial<LightState>, expected: LightState): Planned<LightState>[] {
-        if (changes.on === undefined || changes.on === expected.on) return [];
+    protected plan(changes: Partial<LightState>): Planned<LightState>[] {
+        if (changes.on === undefined) return [];
         return [{ command: { on: changes.on }, expect: { on: changes.on } }];
     }
 
@@ -328,9 +377,8 @@ class LightAdapter extends BridgedDevice<LightState> {
     }
 
     protected listen() {
-        this.endpoint.events.onOff.onOff$Changed.on((value, _old, context) => {
-            if (isRemote(context)) this.request({ on: value });
-        });
+        // onOff 속성은 컨트롤러가 직접 쓸 수 없고 명령으로만 바뀐다
+        this.listenOnOffCommands(on => this.request({ on }));
     }
 
     protected describe(s: LightState) {
@@ -415,12 +463,12 @@ class HeaterAdapter extends BridgedDevice<HeaterState> {
         };
     }
 
-    protected plan(changes: Partial<HeaterState>, expected: HeaterState): Planned<HeaterState>[] {
+    protected plan(changes: Partial<HeaterState>): Planned<HeaterState>[] {
         const out: Planned<HeaterState>[] = [];
-        if (changes.on !== undefined && changes.on !== expected.on) {
+        if (changes.on !== undefined) {
             out.push({ command: { on: changes.on }, expect: { on: changes.on } });
         }
-        if (changes.target !== undefined && changes.target !== expected.target) {
+        if (changes.target !== undefined) {
             out.push({ command: { target: changes.target }, expect: { target: changes.target } });
         }
         return out;
@@ -497,7 +545,7 @@ class BridgeFanControlServer extends FanControlServer.with("MultiSpeed", "Step")
     }
 }
 
-const FanType = FanDevice.with(BridgedDeviceBasicInformationServer, OnOffServer, BridgeFanControlServer);
+const FanType = FanDevice.with(BridgedDeviceBasicInformationServer, FanOnOffServer, BridgeFanControlServer);
 
 class FanAdapter extends BridgedDevice<FanState> {
     readonly endpoint: Endpoint<typeof FanType>;
@@ -538,16 +586,15 @@ class FanAdapter extends BridgedDevice<FanState> {
         };
     }
 
-    protected plan(changes: Partial<FanState>, expected: FanState): Planned<FanState>[] {
+    protected plan(changes: Partial<FanState>): Planned<FanState>[] {
         if (changes.on === false) {
-            return expected.on ? [{ command: { on: false }, expect: { on: false } }] : [];
+            return [{ command: { on: false }, expect: { on: false } }];
         }
         if (changes.speed !== undefined) {
-            if (expected.on && expected.speed === changes.speed) return [];
             // 단을 정하면 서버가 팬도 켠다
             return [{ command: { speed: changes.speed }, expect: { on: true, speed: changes.speed } }];
         }
-        if (changes.on === true && !expected.on) {
+        if (changes.on === true) {
             return [{ command: { on: true }, expect: { on: true } }];
         }
         return [];
@@ -563,9 +610,8 @@ class FanAdapter extends BridgedDevice<FanState> {
 
     protected listen() {
         const fan = this.endpoint.events.fanControl;
-        this.endpoint.events.onOff.onOff$Changed.on((value, _old, context) => {
-            if (isRemote(context)) this.request({ on: value });
-        });
+        this.listenOnOffCommands(on => this.request({ on }));
+        // 아래 속성 쓰기는 값이 같으면 이벤트가 없다. 그 경우는 다음 폴링까지 늦을 수 있다
         fan.fanMode$Changed.on((mode, _old, context) => {
             if (!isRemote(context)) return;
             switch (mode) {

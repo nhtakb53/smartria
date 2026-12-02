@@ -49,7 +49,7 @@ Mac의 `~/.config/smartria/matter-pairing.txt`, Jetson의 `~/smartria/matter-bri
 | Google Home이 기기를 못 찾음 | 폰과 Jetson이 같은 네트워크인지, Jetson에서 `docker logs smartria-matter-bridge` |
 | "인증되지 않은 기기"로 등록 거부 | 1번 Developer Console 등록 |
 | 등록은 됐는데 제어가 안 됨 | Jetson에서 `systemctl status smartria`, `journalctl -u smartria -n 50` |
-| sHome 로그인 실패 로그 | 비밀번호가 바뀌었는지. 실패가 반복되면 계정이 잠기니 서비스를 멈추고 확인 |
+| "sHome이 로그인을 거절했다" 로그, 기기가 모두 연결 끊김 | sHome이 로그인을 한 번이라도 거절하면 서버는 잠금이 늘지 않게 sHome 연결을 스스로 멈춘다(다시 시도하지 않음). sHome 앱에서 계정과 비밀번호를 확인하고 `~/.config/smartria/smartria.env`를 고친 뒤 `sudo systemctl restart smartria`. 네트워크 오류는 알아서 다시 시도한다 |
 | 처음부터 다시 등록 | Google Home에서 브리지 삭제 → Jetson에서 `cd ~/smartria/matter-bridge && ~/smartria/bin/docker-compose down && rm -rf data/smartria-bridge && ~/smartria/bin/docker-compose --env-file ~/.config/smartria/smartria.env up -d --no-build` |
 
 플랜 B: 등록이나 호환 문제가 풀리지 않으면 Home Assistant + `ripe-avocado/shome_ha` + `RiDDiX/home-assistant-matter-hub` 조합으로 바꾼다.

@@ -26,8 +26,10 @@ const (
 	language       = "KOR"
 )
 
-// ErrLocked means the account is locked or the password is wrong.
-// The caller must stop retrying: every failed login extends the lock.
+// ErrLocked means sHome refused the login: the account is locked, the password
+// is wrong, or the account needs action in the app. Every failed login extends
+// the lock, so after a refusal the client stops talking to sHome for good and
+// returns this error (wrapped) from every call. Restart the process to try again.
 var ErrLocked = errors.New("sHome login refused")
 
 // ErrUnauthorized means the token expired.
@@ -50,10 +52,12 @@ type Client struct {
 	DeviceID string // fixed 16-hex mobileDeviceIdno
 
 	http    *http.Client
-	mu      sync.Mutex // guards token and pacing
+	loginMu sync.Mutex // one login at a time
+	mu      sync.Mutex // guards token, login, refused and pacing
 	token   string
 	lastReq time.Time
 	login   map[string]any
+	refused error // set once sHome refuses a login; never cleared
 }
 
 func NewClient(userID, password, deviceID string) *Client {
@@ -113,8 +117,46 @@ func (c *Client) do(ctx context.Context, method, path string, q url.Values) (int
 	return resp.StatusCode, body, err
 }
 
-// Login logs in once. A refusal returns ErrLocked and must not be retried soon.
+// Token returns the current access token.
+func (c *Client) Token() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.token
+}
+
+// Refused returns the login refusal (wrapping ErrLocked), or nil while the
+// client may still talk to sHome.
+func (c *Client) Refused() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.refused
+}
+
+// Login logs in once. Network errors and 5xx answers may be retried later.
+// Any other answer without a token is a refusal: it returns ErrLocked and
+// from then on the client never contacts sHome again.
 func (c *Client) Login(ctx context.Context) error {
+	c.loginMu.Lock()
+	defer c.loginMu.Unlock()
+	return c.doLogin(ctx)
+}
+
+// Relogin logs in again after the token stale was rejected. If another
+// goroutine already replaced that token, it returns at once without a login.
+func (c *Client) Relogin(ctx context.Context, stale string) error {
+	c.loginMu.Lock()
+	defer c.loginMu.Unlock()
+	if c.Token() != stale {
+		return c.Refused()
+	}
+	return c.doLogin(ctx)
+}
+
+// doLogin needs loginMu held.
+func (c *Client) doLogin(ctx context.Context) error {
+	if err := c.Refused(); err != nil {
+		return err
+	}
 	pw := sha512Hex(c.Password)
 	cd := stamp()
 	q := url.Values{}
@@ -131,7 +173,11 @@ func (c *Client) Login(ctx context.Context) error {
 	}
 	var vo map[string]any
 	if err := json.Unmarshal(body, &vo); err != nil {
+		// 프록시나 점검 페이지 같은 것. 로그인 판정이 아니라서 나중에 다시 시도해도 된다.
 		return fmt.Errorf("login: HTTP %d, unreadable body", status)
+	}
+	if status >= 500 {
+		return fmt.Errorf("login: HTTP %d", status)
 	}
 	result := -1
 	if r, ok := vo["result"].(float64); ok {
@@ -144,10 +190,16 @@ func (c *Client) Login(ctx context.Context) error {
 		c.mu.Unlock()
 		return nil
 	}
-	if msg, ok := loginResults[result]; ok {
-		return fmt.Errorf("%w: %s (result=%d)", ErrLocked, msg, result)
+	// 토큰 없이 답이 왔다: 모르는 result여도 거절로 본다. 다시 시도하면 잠금이 늘어날 수 있다.
+	msg, ok := loginResults[result]
+	if !ok {
+		msg = "알 수 없는 거절"
 	}
-	return fmt.Errorf("login failed: HTTP %d result=%d", status, result)
+	refused := fmt.Errorf("%w: %s (HTTP %d, result=%d)", ErrLocked, msg, status, result)
+	c.mu.Lock()
+	c.refused = refused
+	c.mu.Unlock()
+	return refused
 }
 
 // IsMHPS reports whether the household uses the newer MHPS API.
@@ -158,7 +210,11 @@ func (c *Client) IsMHPS() bool {
 }
 
 // Get calls a signed GET under v18/mhps/auth/ and decodes the JSON body.
+// After a refused login it returns the refusal without calling sHome.
 func (c *Client) Get(ctx context.Context, path string, args ...string) (map[string]any, error) {
+	if err := c.Refused(); err != nil {
+		return nil, err
+	}
 	status, body, err := c.do(ctx, http.MethodGet, "v18/mhps/auth/"+path, signed(args...))
 	if err != nil {
 		return nil, err
