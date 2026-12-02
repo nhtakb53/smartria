@@ -32,9 +32,20 @@ type fakeSHome struct {
 	heater   map[string]any
 	fan      map[string]any
 	commands []string
+
+	// gate, if set, holds the heater all_state answer until it is closed;
+	// atGate gets a signal when that request arrives.
+	gate, atGate chan struct{}
 }
 
 func (f *fakeSHome) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if f.gate != nil && strings.HasSuffix(r.URL.Path, "/device/boiler/bl/all_state") {
+		select {
+		case f.atGate <- struct{}{}:
+		default:
+		}
+		<-f.gate
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	reply := func(v any) { _ = json.NewEncoder(w).Encode(v) }
@@ -313,6 +324,33 @@ func TestFanCommandReadsDeviceFirst(t *testing.T) {
 	if got := f.sent(); !slices.Equal(got, want) {
 		t.Fatalf("sent %v, want no new command (already low)", got)
 	}
+}
+
+func TestFirstPollPublishesAllAtOnce(t *testing.T) {
+	f, c := newFake(t)
+	f.gate, f.atGate = make(chan struct{}), make(chan struct{}, 1)
+	// 실패해도 붙잡아 둔 요청을 풀어야 가짜 서버가 닫힌다
+	var release sync.Once
+	open := func() { release.Do(func() { close(f.gate) }) }
+	defer open()
+	hub := device.NewHub()
+	a := &Adapter{C: c, Hub: hub, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Poll: time.Hour}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	go a.Run(ctx)
+
+	// 조명은 읽었고 난방을 읽는 중이다(서버를 막 켰을 때). 이때 브리지가 목록을 받아도
+	// 일부만 보이면 안 된다. 나머지를 빠진 기기로 보기 때문이다.
+	select {
+	case <-f.atGate:
+	case <-ctx.Done():
+		t.Fatal("heater all_state never requested")
+	}
+	if ds := hub.List(); len(ds) != 0 {
+		t.Fatalf("hub shows %d devices in the middle of the first poll, want 0", len(ds))
+	}
+	open()
+	waitFor(t, ctx, func() bool { return len(hub.List()) == 3 })
 }
 
 func waitFor(t *testing.T, ctx context.Context, ok func() bool) {

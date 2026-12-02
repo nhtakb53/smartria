@@ -159,7 +159,13 @@ func (a *Adapter) loadLocations(ctx context.Context) {
 }
 
 // poll refreshes every kind. It returns an error only when sHome refused a login.
+//
+// It publishes everything it read in one go after the last kind. Reading takes
+// several seconds (heaters alone took about 5s), and right after a restart a
+// reader that came in between kinds would see only some devices; the bridge
+// would take the rest as removed. Now a reader sees none or all of them.
 func (a *Adapter) poll(ctx context.Context) error {
+	var ids []string
 	for _, k := range kinds {
 		v, err := a.call(ctx, "device/"+k.path+"/all_state")
 		if errors.Is(err, ErrLocked) {
@@ -177,13 +183,20 @@ func (a *Adapter) poll(ctx context.Context) error {
 			id := k.idBase + addr
 			a.mu.Lock()
 			a.raw[id] = e
-			busy := a.pending[id]
 			a.mu.Unlock()
-			if !busy {
-				a.publish(id)
-			}
+			ids = append(ids, id)
 		}
 	}
+	var ds []device.Device
+	for _, id := range ids {
+		a.mu.Lock()
+		busy := a.pending[id] // 명령을 적용 중인 기기는 낙관 값을 덮지 않는다
+		a.mu.Unlock()
+		if d, ok := a.build(id); ok && !busy {
+			ds = append(ds, d)
+		}
+	}
+	a.Hub.PutAll(ds, a)
 	return nil
 }
 
