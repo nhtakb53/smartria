@@ -1,0 +1,59 @@
+# 집 네트워크와 Matter(IPv6) 조사
+
+조사일: 2026-12-02. Google Home에 브리지를 등록한 뒤 기기가 모두 오프라인으로 보여서 원인을 찾았다.
+
+## 구성
+
+| 장비 | 역할 | 메모 |
+|---|---|---|
+| KT GiGA WiFi home | 인터넷, DHCP(172.30.1.0/24), 게이트웨이 172.30.1.254, 와이파이 2.4GHz·5GHz | 메시 기능 꺼짐. LAN에 IPv6를 주지 않는다 |
+| ipTIME A1004 | KT LAN 1번 포트에 연결된 허브/AP 모드(172.30.1.127), 와이파이 2.4GHz·5GHz | EasyMesh 꺼짐. 단종 모델 |
+
+- 두 공유기가 **같은 이름의 SSID**를 각자 내보낸다. 메시가 아니라 독립 AP 두 대다. 기기는 처음 붙은 AP에 계속 붙어 있고, 폰은 두 AP를 오간다(같은 폰이 시간에 따라 양쪽 목록에 보였다).
+- 2.4GHz 채널이 겹친다. KT는 자동(그때 4번, 20MHz), ipTIME은 1번 40MHz.
+- Matter 관련 기기 위치(2026-12-02 22시 기준)
+  - Jetson(브리지): ipTIME LAN(유선)
+  - SmartThings Station(Thread 보더 라우터): ipTIME 쪽
+  - Nest Hub 2세대(Google Home 허브, Thread 보더 라우터): KT 2.4GHz
+
+## 확인한 사실
+
+| 시험 | 결과 |
+|---|---|
+| IPv4 | 어디서나 통한다. IPv4 mDNS(224.0.0.251)도 KT를 건너 오간다 |
+| ipTIME 아래 기기끼리 IPv6(Jetson, PC, SmartThings Station, 폰) | 통한다. SmartThings Station이 알리는 ULA(`fdf1:…/64`)를 다들 받는다 |
+| Jetson(ipTIME 아래) → Nest Hub IPv6 이웃 탐색 | 실패(`FAILED`). PC에서도 실패 |
+| Jetson을 KT LAN 포트에 직접 꽂음 → 누구와도 IPv6 | 실패. 라우터 광고(RA)도 하나도 못 받고, ipTIME 아래 PC와도 IPv6가 안 통한다 |
+| Nest Hub의 IPv6 주소 | 다른 기기와 다른 ULA(`fd33:…/64`)와 링크 로컬을 쓴다 |
+| Nest Hub의 MAC을 이웃 표에 직접 넣고 IPv6 ping | 통한다. KT LAN 포트에서도, ipTIME 아래에서도 |
+| 위 상태에서 Matter | Nest Hub가 브리지와 세션을 잇고 구독을 맺었다. 앱과 음성으로 조명 제어 확인 |
+| KT 2.4GHz "MULTI-UNI 변환"(멀티캐스트→유니캐스트) | 5GHz는 켜짐, 2.4GHz는 꺼짐이었다. 2.4GHz를 켰지만(20:54) 이웃 탐색은 그대로 실패. 5GHz와 같게 켜 둔다 |
+| KT 관리 화면의 IPv6 설정 | 없다. 상태, IP 할당, 인터넷·LAN 연결, 포트, 보안, 패킷 필터, 무선 화면을 봤다 |
+
+**결론(사실):** KT 공유기는 IPv6 **유니캐스트는 넘기고 멀티캐스트는 넘기지 않는다**. 포트 사이, 유선과 와이파이 사이 모두 그렇다. 이웃 탐색(NDP)은 멀티캐스트라서, 상대 MAC을 미리 알지 않으면 KT를 건너는 IPv6 통신이 시작되지 않는다. Google Home은 Matter를 IPv6로만 제어하므로 기기가 오프라인으로 보였다.
+
+## 추정
+
+- `fd33:…`은 Nest Hub가 스스로 알리는 Thread 보더 라우터 접두사로 보인다. SmartThings Station의 RA가 KT를 못 건너서 Nest Hub 쪽에서는 따로 접두사를 만든 것 같다.
+- KT 공유기가 포트마다 소프트웨어 브리지와 필터를 쓰면서 IPv6 멀티캐스트를 버리는 것으로 보인다. 펌웨어로 바뀔지는 모른다.
+- ipTIME 공식 FAQ는 "ipTIME 공유기는 IPv6를 지원하지 않는다"고 한다. 그래도 허브 모드의 A1004 안에서는 IPv6가 오갔다. FAQ는 IPv6 인터넷 연결(라우팅)을 말하는 것으로 보인다.
+
+## 우회: smartria-neighbor
+
+`deploy/smartria-neighbor.sh`(systemd `smartria-neighbor`, root)
+1. IPv4 mDNS로 브리지와 같은 Matter 패브릭의 다른 노드(Nest Hub)를 찾는다. `avahi-browse`, `avahi-resolve -6`을 쓴다.
+2. 그 노드의 MAC(IPv4 ARP)과 링크 로컬 주소를 이웃 표에 넣는다.
+3. 15초마다 ping해 양쪽 이웃 표를 유지한다. 상대는 우리 쪽의 유니캐스트 이웃 확인을 받으며 우리 MAC을 배운다.
+
+재부팅 실측(2026-12-02 22:27, 고치기 전 버전): 서버 22:27:22, 브리지 22:27:40, Nest Hub 찾음 22:28:24, Nest Hub 구독 22:29:26. 처음 검색이 브리지보다 먼저 돌아 실패했고 1분 뒤에 다시 찾았다. 그 뒤 못 찾으면 15초마다 다시 찾게 바꿨다.
+
+## 못 찾은 것, 남은 것
+
+- KT 공유기에서 IPv6 멀티캐스트를 켜는 방법은 못 찾았다.
+- Nest Hub가 ipTIME 와이파이로 옮겨 붙으면 Jetson과 같은 쪽이 되어 우회 없이 통한다. 다만 SSID가 같아서 어느 AP에 붙을지 고를 수 없다.
+- 공유기를 바꾼다면: KT 와이파이를 끄고, 메시를 AP 모드로 KT에 붙여 와이파이를 모두 맡기고, Jetson과 SmartThings Station을 메시 본체에 유선으로 꽂는 구성을 생각하고 있다. AP 모드에서 IPv6 멀티캐스트를 넘긴다고 공식 문서로 밝힌 국내 판매 메시는 찾지 못했다. 후보(ASUS AiMesh, TP-Link Deco 등)는 사기 전에 이 문서의 시험을 해 봐야 한다.
+
+## 출처
+
+- [ipTIME FAQ: IPv6 지원](https://iptime.com/support/faq/27999)
+- [Google: Prepare your smart home for Matter](https://support.google.com/googlehome/answer/12391458?hl=en)

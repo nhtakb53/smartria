@@ -4,7 +4,8 @@ smartria(스마트리아)는 아파트 월패드 기기를 Google Nest Hub 음�
 
 ## 지금 상태 (2026-12-02)
 
-- **음성 1단계 구현 완료, 집에서 등록만 남음.** Jetson에서 smartria Go 서버(systemd `smartria`)와 Matter 브리지(Docker `smartria-matter-bridge`, `~/smartria/matter-bridge`)가 부팅 때 자동으로 켜진다. 설치 전 시험에서 Matter 명령으로 실제 조명 제어까지 확인했다. 집에서 할 일은 `docs/home-setup.md`.
+- **음성 1단계 동작 중.** 2026-12-02 Google Home에 브리지를 등록했고, 앱과 음성으로 조명 제어를 확인했다. Jetson(집 LAN 172.30.1.33)에서 smartria Go 서버(systemd `smartria`), Matter 브리지(Docker `smartria-matter-bridge`, `~/smartria/matter-bridge`), `smartria-neighbor`(systemd)가 부팅 때 자동으로 켜진다. 남은 일(기기 이름과 방 정리, 음성 시험)은 `docs/home-setup.md`.
+- 집 KT 공유기가 IPv6 멀티캐스트를 막아서 `smartria-neighbor`로 Nest Hub와의 IPv6를 이어 준다(`docs/research/08-home-network.md`).
 - 설계: `docs/design.md`(음성 1단계는 6.6절). 조사와 실측: `docs/research/01~07`.
 - sHome 읽기·제어 실측 완료(`docs/research/06-shome.md`). 조명 번호와 방 짝 맞추기, 에너지 종류 확인은 나중에.
 
@@ -22,7 +23,7 @@ smartria(스마트리아)는 아파트 월패드 기기를 Google Nest Hub 음�
 | 장비 | 접속 | 메모 |
 |---|---|---|
 | Nest Hub 2세대 "네스트허브" | 집 LAN(172.30.1.23) | Cast 8009 |
-| Jetson Xavier NX 8GB | `ssh smartria` (Mac의 `~/.ssh/config`, 집으로 옮기면 IP 갱신) | JetPack 5.1.8, Ubuntu 20.04, 계정 `nhtakb53`. 비밀번호는 Mac의 `~/.config/smartria/jetson.txt` |
+| Jetson Xavier NX 8GB | 집 LAN(172.30.1.33, ipTIME 아래 유선). `ssh smartria` (Mac의 `~/.ssh/config`) | JetPack 5.1.8, Ubuntu 20.04, 계정 `nhtakb53`. 비밀번호는 Mac의 `~/.config/smartria/jetson.txt` |
 | 집 Windows 11 PC | 원격 데스크톱 | Hub 실험(hubcheck)을 돌린 곳 |
 
 
@@ -32,6 +33,7 @@ smartria(스마트리아)는 아파트 월패드 기기를 Google Nest Hub 음�
 |---|---|
 | `cmd/smartria/`, `internal/` | smartria Go 서버. `internal/shome`(sHome 클라이언트와 어댑터), `internal/device`(기기 상태와 구독), `internal/web`(내부 API) |
 | `deploy/smartria.service` | Jetson systemd 유닛. 바이너리 `~/smartria/bin/smartria`, 설정 `~/.config/smartria/smartria.env`(Jetson) |
+| `deploy/smartria-neighbor.*` | Nest Hub와 IPv6 이웃을 이어 주는 서비스(root, `/usr/local/sbin/smartria-neighbor`) |
 | `sidecar/matter-bridge/` | Matter 브리지(Node, matter.js, Docker) |
 | `docs/home-setup.md` | 집에서 Google Home에 브리지를 등록하고 음성을 시험하는 순서 |
 | `private/` | 공개하지 않는 메모(장비 이력, 앱 분석, 제품 아이디어). git에서 제외한다 |
