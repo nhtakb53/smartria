@@ -72,24 +72,37 @@ func NewHub() *Hub {
 
 // Put stores a device and notifies subscribers if anything changed.
 func (h *Hub) Put(d Device, owner Controller) {
+	h.PutAll([]Device{d}, owner)
+}
+
+// PutAll stores several devices at once, so List never shows only some of
+// them, then notifies subscribers of the ones that changed.
+func (h *Hub) PutAll(ds []Device, owner Controller) {
 	h.mu.Lock()
-	old, existed := h.devices[d.ID]
-	h.devices[d.ID] = d
-	if owner != nil {
-		h.owner[d.ID] = owner
+	var changed []Device
+	for _, d := range ds {
+		old, existed := h.devices[d.ID]
+		h.devices[d.ID] = d
+		if owner != nil {
+			h.owner[d.ID] = owner
+		}
+		if !existed || !same(old, d) {
+			changed = append(changed, d)
+		}
 	}
-	changed := !existed || !same(old, d)
 	var subs []chan Device
-	if changed {
+	if len(changed) > 0 {
 		for ch := range h.subs {
 			subs = append(subs, ch)
 		}
 	}
 	h.mu.Unlock()
 	for _, ch := range subs {
-		select {
-		case ch <- d:
-		default: // slow subscriber: drop, it will get the next change
+		for _, d := range changed {
+			select {
+			case ch <- d:
+			default: // slow subscriber: drop, it will get the next change
+			}
 		}
 	}
 }
