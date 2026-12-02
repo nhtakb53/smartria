@@ -22,7 +22,7 @@ smartria(스마트리아)는 아파트 월패드 기기를 Google Nest Hub 음�
 
 | 장비 | 접속 | 메모 |
 |---|---|---|
-| Nest Hub 2세대 "네스트허브" | 집 LAN(172.30.1.23) | Cast 8009 |
+| Nest Hub 2세대 "네스트허브" | 집 LAN(DHCP, 2026-12-02부터 172.30.1.89, 전에는 .23). mDNS 이름 `DCE55BB9BCA1.local` | Cast 8009. KT 2.4GHz에 붙어 있다. 펌웨어 32.20260727.103.13702902(stable, 2026-12-02 최신) |
 | Jetson Xavier NX 8GB | 집 LAN(172.30.1.33, ipTIME 아래 유선). 집 PC에서 `ssh nhtakb53@172.30.1.33` | JetPack 5.1.8, Ubuntu 20.04, 계정 `nhtakb53`. 비밀번호는 집 PC의 `~/.config/smartria/jetson.txt`. SSH 키는 없고 sudo는 비밀번호가 필요하다 |
 | 집 Windows 11 PC | 원격 데스크톱 | 작업 PC(2026-12-02부터). Go(winget), Node 24. Docker 없음 |
 

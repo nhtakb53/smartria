@@ -16,6 +16,8 @@
 - 스크립트 편집기(Public Preview)의 시작 조건은 `assistant.command.OkGoogle`이고, `eventData.query`에 문구를 적는다. [도움말](https://support.google.com/googlehome/answer/13460475)
 - 한국어 루틴 도움말에 "맞춤 음성 명령을 말할 때 루틴을 시작합니다"가 있다. [루틴(ko)](https://support.google.com/googlehome/answer/7029585?hl=ko). 스크립트 편집기의 한국어 지원은 못 찾음.
 - Gemini for Home: [한국어 지원 페이지](https://support.google.com/googlenest/answer/16618650?hl=ko)에 한국어와 대한민국이 "12월 출시 예정"이다. Nest Hub 2세대는 전체 기능 대상이다. 맞춤 루틴이 바뀐다는 공식 자료는 못 찾음.
+  - 2026-12-02 다시 확인: 공식 페이지는 그대로 "12월 출시 예정"(사전 체험판 목록, 날짜 없음, 페이지 수정일 표시 없음). 10~11월 제3자 글들은 한국 일정을 못 찾았다고 적었다. 공식 페이지를 따른다.
+  - 같은 날 Nest Hub 펌웨어: `32.20260727.103.13702902`, stable 채널, `has_update:false`(로컬 `eureka_info`). Google 펌웨어 표의 Nest Hub 2세대 최신 버전과 같다.
 
 **Matter 가상 기기**
 - Google Home은 Matter 브리지를 지원한다. 가상 기기는 **On/Off Plug-in Unit이나 On/Off Light**로 노출한다. On/Off Light Switch 타입은 등록은 되지만 제어가 안 된다. [지원 기기](https://developers.home.google.com/matter/supported-devices)
