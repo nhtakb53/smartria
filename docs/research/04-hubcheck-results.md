@@ -87,7 +87,13 @@ Jetson에서 실행했다. 임시 HTTPS 주소(cloudflared 빠른 터널)로 같
 - 확인한 사실: 공개 수신기(DashCast)로 띄운 HTTPS 페이지에서 마이크 API는 있지만, 권한이 처음부터 `denied`이고 실제로 열면 장치를 찾지 못한다.
 - 추정: Cast 런타임이 웹 페이지에 Hub 마이크를 내주지 않는 것으로 보인다. `denied`는 사용자에게 묻지 않고 거절하는 상태라, 터치해도 바뀔 가능성은 낮다.
 - 남은 불확실성: 화면을 터치한 뒤에 다시 여는 경우, 등록한 우리 Cast 앱의 출처에서 여는 경우. 둘 다 아직 시험하지 않았다.
-- 덧붙임: 집 PC에서는 Hub의 Cast 포트(8009) TLS 연결이 handshake 중에 끊겼다(Go와 openssl 모두). 같은 시각 Jetson에서는 정상이었다. 원인은 못 찾았다.
+- 덧붙임: 집 PC에서는 Hub의 Cast 포트(8009) TLS 연결이 handshake 중에 끊겼다(Go와 openssl 모두). 같은 시각 Jetson에서는 정상이었다.
+  - 원인(11:00 확인): 다른 프로젝트가 띄우고 정리하지 못한 헤드리스 Chrome 52개가 집 PC에 남아 있었다.
+  - Chrome은 켜지면 LAN의 Cast 기기를 찾아 연결해 둔다. 그래서 집 PC에서 Hub 8009로 연결 32개가 열려 있었다.
+  - Hub는 연결이 이만큼 쌓이면 새 연결을 TLS 응답 없이 끊는 것으로 보인다(추정. 32가 한도인지는 모른다).
+  - 그 Chrome들을 끄자 연결이 0개가 됐고 집 PC에서도 바로 붙었다.
+  - 이 증상이 보이면 `Get-NetTCPConnection -RemoteAddress <Hub IP> -RemotePort 8009`로 쌓인 연결부터 본다.
+- 11:00에 집 PC에서 같은 조건으로 다시 돌렸다. 결과는 위 표와 같다(`denied`, `NotFoundError`, 3분 유지). 이번 결과에서 브라우저는 Chrome 152, CrKey 1.56.5, Fuchsia였고, 음성 인식 API(`SpeechRecognition`)는 있다고 보고됐다. 다만 마이크가 막혀 있으니 쓸모는 없을 것으로 본다(추정).
 
 ## 다음 시험
 
