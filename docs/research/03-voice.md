@@ -4,7 +4,7 @@
 
 ## 결론
 
-- Hub 마이크를 Cast Web Receiver에서 쓸 수 있다는 근거가 없다. "안 된다"는 주장도 블로그 한 건뿐이고 검증되지 않았다. 우리 수신기로 직접 시험한다.
+- Hub 마이크는 Cast Web Receiver에서 열리지 않았다(2026-12-03 실측, `04-hubcheck-results.md` 3회차). HTTPS 페이지에서 권한이 처음부터 `denied`이고 `getUserMedia`는 `NotFoundError`였다. 화면 터치 뒤와 등록한 우리 앱에서는 아직 시험하지 않았지만 가능성은 낮게 본다.
 - 길은 둘이다.
   1. **Hub 기본 어시스턴트를 방아쇠로 쓴다.** "OK Google, ○○" 루틴이 Matter 가상 기기를 켜고, 우리 서버가 그걸 받아 실행한다. 마이크와 인식은 Google 것을 쓴다. 호출어는 못 바꾸고 문구 단위 고정 명령만 된다.
   2. **Jetson에 마이크를 달고 직접 처리한다.** 호출어, 인식, 의도, 응답 음성을 전부 만든다. 전용 호출어는 이 길로만 된다.
@@ -85,6 +85,7 @@
 ## 4. Hub 마이크
 
 - `Derkitoo/nest-hub-mic-probe`는 시험 코드만 있고 결과가 없다. 검사 항목은 Permissions-Policy, `permissions.query`, `enumerateDevices`, `getUserMedia`다.
+- 2026-12-03 우리 hubcheck로 같은 항목을 HTTPS에서 쟀다. 마이크 장치는 목록에 보이지만 권한은 `denied`, 실제로 열면 `NotFoundError`다. 터치 없이는 쓸 수 없다.
 - 포럼과 이슈 트래커에서 실측 보고는 못 찾았다. 같은 문제를 겪은 다른 프로젝트는 "폰 푸시투톡, Hub는 출력 전용"으로 설계했다.
 
 ## 5. 참고: Home Assistant 음성 구조
@@ -99,7 +100,7 @@
 - 스크립트 편집기의 한국어 지원
 - 루틴에서 Matter 가상 기기까지의 지연과 안정성
 - 테스트 VID 개인용 상시 사용의 허용 여부와 한도, Console integration 필요 여부
-- Hub 마이크를 Web Receiver에서 쓸 수 있는지
+- Hub 마이크가 화면 터치 뒤나 등록한 우리 Cast 앱에서는 열리는지(터치 없는 DashCast HTTPS 페이지에서는 막힘)
 - Hub 2세대에서 수신기 HTML 오디오 재생과 "OK Google" 뒤 동작
 - go-chromecast의 커스텀 앱 ID 실행 지원
 - 구형 Jetson에서 sherpa-onnx, Supertonic, MeloTTS의 속도와 Docker 사용 가능 여부
