@@ -35,7 +35,7 @@
 | 대기 시간 | `disableIdleTimeout: true`면 idle이어도 닫지 않음(미디어 아닌 앱 전용) | Fuchsia 전환 뒤 캐스트한 페이지가 약 30초 만에 기본 화면으로 돌아간다는 보고, `disableIdleTimeout`이 효과 없었다는 이슈 글(본문 미확인) |
 | 송신기 연결 | `maxInactivity` 기본 10초(하트비트) | 디버거를 붙일 때는 길게(예: 3600) |
 | 터치 | 스마트 디스플레이에서 터치 지원 | 일반 웹 UI의 터치 이벤트 전달은 문서에 없음. Cast 미디어 오버레이가 터치를 가로챈다는 사례(Funke)가 있어 숨겨야 함 |
-| 마이크 | 언급 없음 | `Derkitoo/nest-hub-mic-probe`가 시험 중이나 결과 공개 없음 |
+| 마이크 | 언급 없음 | 2026-12-03 우리 실측: HTTPS 페이지에서 권한 `denied`, `getUserMedia`는 `NotFoundError`(`04-hubcheck-results.md` 3회차) |
 | 그래픽 | WebGL, WebGPU, WASM 언급 없음 | 가벼운 HTML/CSS로 만든다 |
 | 해상도 | 이미지 720p까지. 실제 패널은 문서에 없음 | 공개 프로젝트들은 1024x600 기준으로 그림 |
 
@@ -62,7 +62,7 @@
 
 ## 확인하지 못한 것
 
-- Web Receiver에서 getUserMedia, Chrome 버전, 실제 패널 해상도
+- 실제 패널 해상도(페이지 창은 1024x600, `screen`은 1280x720으로 보고됨). Chrome 152와 마이크(막힘)는 `04-hubcheck-results.md`에서 확인함
 - Hub 2세대에서 `disableIdleTimeout`이 기본 화면 복귀를 막는지
 - Home APIs의 "Home runtime" 공식 정의
 - SDM API의 "Display"가 Nest Hub를 뜻하는지

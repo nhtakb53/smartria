@@ -70,11 +70,30 @@ HTTP 페이지라서 판정할 수 없다. HTTPS로 다시 시험해야 한다.
 
 설정은 `touchScreenOptimizedApp`, `disableIdleTimeout`, `skipPlayersLoad`, 터치 오버레이 숨김이다. 이 설정에 송신기 연결을 유지하면 더미 미디어 없이도 12분 넘게 화면이 유지된다. smartria의 화면 지킴이도 송신기 연결을 계속 유지하므로 같은 조건이다. 송신기가 끊긴 상태에서 얼마나 버티는지는 아직 재지 않았다.
 
+## 3회차: HTTPS 마이크 (2026-12-03 10:40, mode funke, 3분, 소리 시험 끔)
+
+Jetson에서 실행했다. 임시 HTTPS 주소(cloudflared 빠른 터널)로 같은 테스트 페이지를 DashCast로 띄웠다. 집에 사람이 없어 터치 시험은 못 했다.
+
+| 항목 | 결과 |
+|---|---|
+| 보안 컨텍스트 | 예(HTTPS) |
+| `navigator.mediaDevices.getUserMedia` | 있음 |
+| `permissions.query({name:'microphone'})` | **`denied`** |
+| Permissions-Policy | microphone 허용(true) |
+| `enumerateDevices` | `audioinput` 1개, `audiooutput` 1개(이름은 숨김) |
+| 터치 없이 `getUserMedia({audio:true})` | **`NotFoundError: Requested device not found`** |
+| 페이지 유지 | 3분 내내 유지 |
+
+- 확인한 사실: 공개 수신기(DashCast)로 띄운 HTTPS 페이지에서 마이크 API는 있지만, 권한이 처음부터 `denied`이고 실제로 열면 장치를 찾지 못한다.
+- 추정: Cast 런타임이 웹 페이지에 Hub 마이크를 내주지 않는 것으로 보인다. `denied`는 사용자에게 묻지 않고 거절하는 상태라, 터치해도 바뀔 가능성은 낮다.
+- 남은 불확실성: 화면을 터치한 뒤에 다시 여는 경우, 등록한 우리 Cast 앱의 출처에서 여는 경우. 둘 다 아직 시험하지 않았다.
+- 덧붙임: 집 PC에서는 Hub의 Cast 포트(8009) TLS 연결이 handshake 중에 끊겼다(Go와 openssl 모두). 같은 시각 Jetson에서는 정상이었다. 원인은 못 찾았다.
+
 ## 다음 시험
 
 | 순서 | 시험 | 필요한 것 |
 |---|---|---|
 | 2 | `run-basic.bat`(mode both, 최대 12분): 10분 세션 종료가 있는지, Cast 플레이어로 소리가 나는지 | 없음 |
-| 3 | 집에 사람이 있을 때: 화면 터치 전달, 터치 뒤 소리, "OK Google" 뒤 동작 | 집에 있는 사람 |
-| 4 | HTTPS 마이크 시험 | 임시 HTTPS 주소(cloudflared) 또는 등록한 앱 |
+| 3 | 집에 사람이 있을 때: 화면 터치 전달, 터치 뒤 소리, 터치 뒤 마이크, "OK Google" 뒤 동작 | 집에 있는 사람, HTTPS 주소 |
+| 4 | ~~HTTPS 마이크 시험~~ 3회차에서 함. 터치 없이는 막힘 | |
 | 5 | 등록한 우리 Cast 앱으로 자동 재생과 마이크 | Cast 개발자 등록($5), Hub 시리얼, HTTPS 호스팅 |
