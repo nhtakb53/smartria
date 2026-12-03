@@ -71,7 +71,10 @@ Google Home에 "컴퓨터"(콘센트) 기기가 생긴다. 밖에서도 앱으�
 
 1. 로컬 키 받기(한 번): iot.tuya.com 클라우드 프로젝트를 만들고 데이터센터를 켠 뒤 IoT Core(무료 체험)를 구독한다. Devices → Link App Account에서 **급식기를 등록한 계정**의 스마트라이프 앱으로 QR을 찍는다(공유받은 계정으로는 안 보인다). 이 집은 Western America였다. `~/.config/smartria/tuya.env`에 Access ID/Secret을 넣고 `experiments/tuyacheck`를 돌리면 키가 `~/.config/smartria/tuya-devices.json`에 저장된다. 키를 받은 뒤에는 앱 계정 연결을 끊어도 된다.
 2. Jetson `smartria.env`에 `FEEDER_KEY`, `FEEDER_ID`, `FEEDER_ADDR`, `FEEDER_NAME`, `FEEDER_BUTTONS`를 넣고 `sudo systemctl restart smartria`.
-3. Google Home에 "<이름> 5번"(콘센트)이 생긴다. 바로 "OK Google, <이름> 5번 켜 줘"가 된다. 다른 말로 부르려면 루틴의 맞춤 문구(예: "… 밥 5번 줘")에 "그 기기 켜기"를 연결한다.
+3. Google Home에 "<이름> 5번"(콘센트)이 생긴다. 바로 "OK Google, <이름> 5번 켜 줘"가 된다. 다른 말로 부르려면 루틴의 맞춤 문구(예: "… 밥 줘")에 "그 기기 켜기"를 연결한다.
+   - 2026-12-03 확인: 기기 직접 명령과 루틴 둘 다 실제 급식까지 됐다. 명령부터 급식 끝까지 약 7초.
+   - 루틴이 "모르겠다"고 하면 말하는 동안 Hub 화면 아래에 찍히는 글자를 본다. 이 집 Hub는 문구 끝의 짧은 "줘"를 잘라 듣고 "… 밥"까지만 받아 적었다. 시작 조건에 들리는 그대로의 문구도 넣는다.
+   - 루틴이 돌았는지는 Jetson에서 `journalctl -u smartria | grep 급식`으로 본다. "명령 받음"이 없으면 Google 쪽에서 멈춘 것이다.
 
 ## smartria-neighbor
 
