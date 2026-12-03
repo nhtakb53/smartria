@@ -71,6 +71,11 @@ func (f *fakeSHome) serve(w http.ResponseWriter, r *http.Request) {
 	rows := func(row map[string]any) map[string]any { return map[string]any{"deviceList": []any{maps.Clone(row)}} }
 	if r.URL.Path == "/v18/users/login" {
 		f.logins++
+		// 실제 서버는 만료된 토큰을 단 로그인 요청에 본문 없는 401로 답했다(2026-12-03 Jetson)
+		if r.Header.Get("Authorization") != "" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
 		if f.refuse {
 			reply(map[string]any{"result": 3})
 			return

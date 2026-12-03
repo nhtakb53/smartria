@@ -18,6 +18,9 @@ type fakeDevice struct {
 	dps  map[string]any
 	sets []map[string]any
 	ln   net.Listener
+	// noEcho: acknowledge a write but report another DP, not the written one.
+	// silent: neither acknowledge nor report a write.
+	noEcho, silent bool
 }
 
 func startFake(t *testing.T, key []byte, dps map[string]any) *fakeDevice {
@@ -105,8 +108,15 @@ func (f *fakeDevice) serve(c net.Conn) {
 			for k, v := range req.Data.DPS {
 				f.dps[k] = v
 			}
+			if f.silent {
+				break
+			}
 			c.Write(devFrame(3, cmdControlNew, sk, nil)) // 받았다는 응답(빈 본문)
-			body, _ := json.Marshal(map[string]any{"protocol": 4, "t": 1, "data": map[string]any{"dps": req.Data.DPS}})
+			report := req.Data.DPS
+			if f.noEcho {
+				report = map[string]any{"4": "feeding"} // 실제 급식기처럼 쓴 DP는 돌려주지 않는다
+			}
+			body, _ := json.Marshal(map[string]any{"protocol": 4, "t": 1, "data": map[string]any{"dps": report}})
 			c.Write(devFrame(4, cmdStatus, sk, append(append([]byte{}, header34...), body...)))
 		}
 		f.mu.Unlock()
@@ -144,6 +154,39 @@ func TestSet(t *testing.T) {
 	defer f.mu.Unlock()
 	if len(f.sets) != 1 {
 		t.Fatalf("device got %d writes, want 1", len(f.sets))
+	}
+}
+
+// The real feeder acknowledges a feed but never reports DP 3 back (2026-12-03).
+func TestSetAckWithoutEcho(t *testing.T) {
+	defer func(w time.Duration) { ackWait = w }(ackWait)
+	ackWait = 200 * time.Millisecond
+	f := startFake(t, testKey, map[string]any{"3": 1})
+	f.mu.Lock()
+	f.noEcho = true
+	f.mu.Unlock()
+	d := &Device{Addr: f.ln.Addr().String(), Key: testKey}
+	start := time.Now()
+	reply, err := d.Set(context.Background(), map[string]any{"3": 5})
+	if err != nil {
+		t.Fatalf("an acknowledged write should succeed: %v", err)
+	}
+	if took := time.Since(start); took > 2*time.Second {
+		t.Fatalf("took %v, want about ackWait", took)
+	}
+	if reply["4"] != "feeding" {
+		t.Fatalf("reply = %v, want the last update", reply)
+	}
+}
+
+func TestSetWithoutAckFails(t *testing.T) {
+	f := startFake(t, testKey, map[string]any{"3": 1})
+	f.mu.Lock()
+	f.silent = true
+	f.mu.Unlock()
+	d := &Device{Addr: f.ln.Addr().String(), Key: testKey, Timeout: 300 * time.Millisecond}
+	if _, err := d.Set(context.Background(), map[string]any{"3": 5}); err == nil {
+		t.Fatal("a write nobody acknowledged should fail")
 	}
 }
 

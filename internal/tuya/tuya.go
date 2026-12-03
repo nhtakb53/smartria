@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
 	"strconv"
 	"sync"
 	"time"
@@ -101,8 +102,14 @@ func (d *Device) Status(ctx context.Context) (map[string]any, error) {
 	return dps, err
 }
 
-// Set writes data points and returns what the device reported back (it may
-// report more than one update; the first one that mentions a written DP).
+// ackWait is how long Set waits for the written DP to come back after the
+// device has acknowledged the write.
+var ackWait = 3 * time.Second
+
+// Set writes data points and returns what the device reported back: the first
+// update that mentions a written DP. Some devices acknowledge the write but
+// never report the written DP (the feeder reports only its feed state, 2026-12-03);
+// then Set succeeds after ackWait and returns the last update it saw, possibly nil.
 func (d *Device) Set(ctx context.Context, dps map[string]any) (map[string]any, error) {
 	var reply map[string]any
 	err := d.session(ctx, func(s *session) error {
@@ -117,10 +124,21 @@ func (d *Device) Set(ctx context.Context, dps map[string]any) (map[string]any, e
 		if err := s.send(cmdControlNew, append(append([]byte{}, header34...), body...)); err != nil {
 			return err
 		}
+		acked := false
 		for {
 			cmd, body, err := s.recv()
 			if err != nil {
+				if acked && errors.Is(err, os.ErrDeadlineExceeded) {
+					return nil // 기기가 받았다고 답했다. 쓴 DP를 돌려주지 않는 기기다
+				}
+				if errors.Is(err, os.ErrDeadlineExceeded) {
+					return fmt.Errorf("tuya: no acknowledgement of the write: %w", err)
+				}
 				return err
+			}
+			if cmd == cmdControlNew && !acked {
+				acked = true // recv already refused a non-zero return code
+				s.waitAtMost(ackWait)
 			}
 			if cmd != cmdStatus && cmd != cmdControlNew {
 				continue
@@ -129,9 +147,11 @@ func (d *Device) Set(ctx context.Context, dps map[string]any) (map[string]any, e
 			if err != nil {
 				return err
 			}
+			if got != nil {
+				reply = got
+			}
 			for k := range dps {
 				if _, ok := got[k]; ok {
-					reply = got
 					return nil
 				}
 			}
@@ -187,10 +207,9 @@ func (d *Device) session(ctx context.Context, fn func(*session) error) error {
 		return fmt.Errorf("tuya: %w", err)
 	}
 	defer conn.Close()
-	if dl, ok := ctx.Deadline(); ok {
-		_ = conn.SetDeadline(dl)
-	}
-	s := &session{conn: conn, key: d.Key}
+	dl, _ := ctx.Deadline() // always set: ctx has a timeout above
+	_ = conn.SetDeadline(dl)
+	s := &session{conn: conn, nc: conn, deadline: dl, key: d.Key}
 	if err := s.negotiate(d.Key); err != nil {
 		return err
 	}
@@ -198,9 +217,20 @@ func (d *Device) session(ctx context.Context, fn func(*session) error) error {
 }
 
 type session struct {
-	conn io.ReadWriter
-	key  []byte // key for the next frames (local key, then session key)
-	seq  uint32
+	conn     io.ReadWriter
+	nc       net.Conn  // the same connection, for deadlines
+	deadline time.Time // deadline of the whole exchange
+	key      []byte    // key for the next frames (local key, then session key)
+	seq      uint32
+}
+
+// waitAtMost makes the next reads give up after d, never later than the exchange deadline.
+func (s *session) waitAtMost(d time.Duration) {
+	dl := time.Now().Add(d)
+	if !s.deadline.IsZero() && s.deadline.Before(dl) {
+		dl = s.deadline
+	}
+	_ = s.nc.SetReadDeadline(dl)
 }
 
 func (s *session) negotiate(localKey []byte) error {

@@ -91,7 +91,9 @@ func (c *Client) pace() {
 	}
 }
 
-func (c *Client) do(ctx context.Context, method, path string, q url.Values) (int, []byte, error) {
+// do sends one request with the current token. The login request goes without
+// one (auth false): sHome answers 401 to a login that carries an expired token.
+func (c *Client) do(ctx context.Context, method, path string, q url.Values, auth bool) (int, []byte, error) {
 	c.pace()
 	u := c.BaseURL + strings.TrimLeft(path, "/") + "?" + q.Encode()
 	req, err := http.NewRequestWithContext(ctx, method, u, nil)
@@ -104,7 +106,7 @@ func (c *Client) do(ctx context.Context, method, path string, q url.Values) (int
 	req.Header.Set("X-DEVICE-MODEL", "smartria")
 	req.Header.Set("Accept-Language", "ko")
 	c.mu.Lock()
-	if c.token != "" {
+	if auth && c.token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
 	c.mu.Unlock()
@@ -167,7 +169,7 @@ func (c *Client) doLogin(ctx context.Context) error {
 	q.Set("language", language)
 	q.Set("createDate", cd)
 	q.Set("hashData", sha512Hex(salt+c.UserID+pw+c.DeviceID+""+language+cd))
-	status, body, err := c.do(ctx, http.MethodPut, "v18/users/login", q)
+	status, body, err := c.do(ctx, http.MethodPut, "v18/users/login", q, false)
 	if err != nil {
 		return err
 	}
@@ -215,7 +217,7 @@ func (c *Client) Get(ctx context.Context, path string, args ...string) (map[stri
 	if err := c.Refused(); err != nil {
 		return nil, err
 	}
-	status, body, err := c.do(ctx, http.MethodGet, "v18/mhps/auth/"+path, signed(args...))
+	status, body, err := c.do(ctx, http.MethodGet, "v18/mhps/auth/"+path, signed(args...), true)
 	if err != nil {
 		return nil, err
 	}
