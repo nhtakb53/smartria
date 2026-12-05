@@ -15,12 +15,14 @@ func TestHandlerServesScreen(t *testing.T) {
 	defer srv.Close()
 
 	cases := []struct {
-		path, wantType, wantBody string
+		path, wantType, wantCache, wantBody string
 	}{
-		{"/ui/", "text/html", `<script type="module" src="app.js">`},
-		{"/ui/app.js", "javascript", "new Store("},
-		{"/ui/view/room.js", "javascript", "export function buildRooms"},
-		{"/ui/style.css", "text/css", ".card"},
+		{"/ui/", "text/html", "no-cache", `<script type="module" src="app.js">`},
+		{"/ui/app.js", "javascript", "no-cache", "new Store("},
+		{"/ui/view/plan.js", "javascript", "no-cache", "export function buildPlan"},
+		{"/ui/style.css", "text/css", "no-cache", ".plan"},
+		{"/ui/fonts/fonts.css", "text/css", "max-age=86400", `font-family:"Plex KR"`},
+		{"/ui/fonts/plex-kr-400-94.woff2", "font/woff2", "max-age=86400", "wOF2"},
 	}
 	for _, c := range cases {
 		res, err := http.Get(srv.URL + c.path)
@@ -37,8 +39,8 @@ func TestHandlerServesScreen(t *testing.T) {
 		if ct := res.Header.Get("Content-Type"); !strings.Contains(ct, c.wantType) {
 			t.Errorf("%s: Content-Type %q, want %q", c.path, ct, c.wantType)
 		}
-		if cc := res.Header.Get("Cache-Control"); cc != "no-cache" {
-			t.Errorf("%s: Cache-Control %q, want no-cache", c.path, cc)
+		if cc := res.Header.Get("Cache-Control"); cc != c.wantCache {
+			t.Errorf("%s: Cache-Control %q, want %q", c.path, cc, c.wantCache)
 		}
 		if !strings.Contains(string(body), c.wantBody) {
 			t.Errorf("%s: body lacks %q", c.path, c.wantBody)

@@ -26,14 +26,19 @@ import (
 )
 
 // home is the room layout the screen draws. The real server will read it from
-// ~/.config/smartria/home.json (docs/dashboard.md, D2).
+// ~/.config/smartria/home.json (docs/dashboard.md, D2). "at" places a room on
+// the floor plan grid as [column, row, width, height]; rooms without devices
+// (bath, entrance) are drawn as plain spaces so the plan reads as a flat.
 var home = map[string]any{
+	"plan": map[string]int{"cols": 12, "rows": 9},
 	"rooms": []map[string]any{
-		{"id": "living", "name": "거실", "devices": []string{"light-01", "light-02", "light-03", "heater-01"}},
-		{"id": "main", "name": "안방", "devices": []string{"light-04", "heater-02"}},
-		{"id": "room2", "name": "작은방", "devices": []string{"light-05", "heater-03"}},
-		{"id": "room3", "name": "서재", "devices": []string{"light-06", "heater-04"}},
-		{"id": "kitchen", "name": "주방", "devices": []string{"light-07", "light-08", "fan-01"}},
+		{"id": "main", "name": "안방", "devices": []string{"light-04", "heater-02"}, "at": []int{0, 0, 4, 5}},
+		{"id": "living", "name": "거실", "devices": []string{"light-01", "light-02", "light-03", "heater-01"}, "at": []int{4, 0, 5, 5}},
+		{"id": "room2", "name": "작은방", "devices": []string{"light-05", "heater-03"}, "at": []int{9, 0, 3, 5}},
+		{"id": "room3", "name": "서재", "devices": []string{"light-06", "heater-04"}, "at": []int{0, 5, 4, 4}},
+		{"id": "kitchen", "name": "주방", "devices": []string{"light-07", "light-08", "fan-01"}, "at": []int{4, 5, 5, 4}},
+		{"id": "bath", "name": "욕실", "devices": []string{}, "at": []int{9, 5, 3, 2}},
+		{"id": "entry", "name": "현관", "devices": []string{}, "at": []int{9, 7, 3, 2}},
 	},
 	"favorites": []string{"feeder-5", "pc"},
 	"night":     map[string]string{"from": "22:00", "to": "07:00"},

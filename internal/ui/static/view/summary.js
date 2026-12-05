@@ -1,5 +1,5 @@
 // @ts-check
-// The line at the top: what is on, by kind, readable from across the room.
+// One line of what is on, by kind, readable from across the room.
 
 import { h } from './dom.js';
 
@@ -16,20 +16,20 @@ export function renderSummary(ul, store) {
   const fans = all.filter((d) => d.kind === 'fan');
   const lost = all.filter((d) => !d.online).length;
 
-  /** @type {[string, string, boolean][]} class, text, on */
+  /** @type {[string, string][]} class, text */
   const items = [];
   if (lights.length) {
     const n = lights.filter((d) => d.state.on).length;
-    items.push(['k-light', n ? '조명 ' + n + '개 켜짐' : '조명 꺼짐', n > 0]);
+    items.push(['k-light' + (n ? ' on' : ''), n ? '불 ' + n + '개 켜짐' : '불 모두 꺼짐']);
   }
   if (heaters.length) {
     const n = heaters.filter((d) => d.state.on).length;
-    items.push(['k-heat', n ? '난방 ' + n + '곳' : '난방 꺼짐', n > 0]);
+    items.push(['k-heat' + (n ? ' on' : ''), n ? '난방 ' + n + '곳' : '난방 꺼짐']);
   }
   for (const f of fans) {
-    items.push(['k-fan', f.state.on ? '환기 ' + (SPEED[f.state.speed || ''] || '켜짐') : '환기 꺼짐', f.state.on]);
+    items.push(['k-fan' + (f.state.on ? ' on' : ''), f.state.on ? '환기 ' + (SPEED[f.state.speed || ''] || '켜짐') : '환기 꺼짐']);
   }
-  if (lost) items.push(['k-warn', '연결 안 됨 ' + lost, true]);
+  if (lost) items.push(['k-warn on', '연결 안 됨 ' + lost]);
 
-  ul.replaceChildren(...items.map(([cls, text, on]) => h('li', { class: cls + (on ? ' on' : '') }, h('i'), text)));
+  ul.replaceChildren(...items.map(([cls, text]) => h('li', { class: cls }, text)));
 }
