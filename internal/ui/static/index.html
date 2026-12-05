@@ -4,26 +4,42 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
+<meta name="description" content="smartria 집 기기 화면">
 <title>smartria</title>
+<link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
 <header class="top">
-  <div class="clock"><b id="time">--:--</b><span id="date"></span></div>
+  <p class="clock"><b id="time">--:--</b><span id="date"></span></p>
   <ul class="summary" id="summary" aria-label="집 상태 요약"></ul>
-  <div class="conn" id="conn"><i></i><span>연결 중</span></div>
+  <p class="conn" id="conn">연결 중</p>
 </header>
-<div class="banner" id="banner" hidden></div>
+<p class="banner" id="banner" role="alert" hidden></p>
 <main class="body">
-  <section class="rooms" id="rooms" aria-label="방"></section>
-  <aside class="favorites" id="favorites" aria-label="자주 쓰는 것"></aside>
+  <div class="left">
+    <section class="plan" id="plan" aria-label="집 평면"></section>
+    <ul class="legend" aria-label="평면 보는 법">
+      <li><i class="sw lit"></i>불 켜짐</li>
+      <li><i class="sw heat"></i>바닥 난방 중</li>
+      <li><span class="fx" aria-hidden="true"><i></i></span>천장 조명</li>
+      <li><span class="fx busy" aria-hidden="true"><i></i></span>바꾸는 중</li>
+    </ul>
+  </div>
+  <aside class="panel">
+    <section class="room" id="room" aria-live="polite"></section>
+    <section class="always" id="always" aria-label="자주 쓰는 것"></section>
+  </aside>
 </main>
-<div class="toast" id="toast" role="status" hidden></div>
+<p class="toast" id="toast" role="status" hidden></p>
 <div class="idle" id="idle" hidden>
-  <b id="idle-time">--:--</b>
-  <span id="idle-date"></span>
-  <ul class="summary" id="idle-summary"></ul>
+  <div class="idle-text">
+    <b id="idle-time">--:--</b>
+    <span id="idle-date"></span>
+    <ul class="summary" id="idle-summary"></ul>
+  </div>
+  <div class="plan mini" id="idle-plan" inert></div>
 </div>
 <noscript>이 화면은 자바스크립트가 필요합니다.</noscript>
 </body>

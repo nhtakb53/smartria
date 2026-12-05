@@ -7,8 +7,9 @@
 // screen and ?idle=0 never shows it.
 
 import { Store, isFeeder } from './store.js';
-import { buildRooms, kindOf } from './view/room.js';
-import { buildFavorites } from './view/favorite.js';
+import { buildPlan } from './view/plan.js';
+import { buildRoom, buildAlways } from './view/panel.js';
+import { kindOf } from './view/controls.js';
 import { renderSummary } from './view/summary.js';
 import { startCast } from './cast.js';
 
@@ -33,37 +34,87 @@ addEventListener('hashchange', () => { if (/[#&]t=/.test(location.hash)) locatio
 
 // ---- layout ---------------------------------------------------------------
 
-/** @type {Map<string, import('./view/room.js').Updater[]>} */
-let binders = new Map();
-let layoutKey = '';
+/** @typedef {import('./view/controls.js').Updater} Updater */
 
-/** Rooms from home.json; devices it does not place go to a last "기타" card. */
+/** @type {Map<string, Updater[]>} everything drawn for a device id */
+let binders = new Map();
+/** @type {Map<string, Updater[]>} */
+let planBinders = new Map();
+/** @type {Map<string, Updater[]>} */
+let alwaysBinders = new Map();
+/** @type {Map<string, Updater[]>} */
+let roomBinders = new Map();
+/** @type {Map<string, Updater[]>} the small plan on the idle screen */
+let miniBinders = new Map();
+let layoutKey = '';
+/** @type {import('./store.js').Room[]} */
+let roomList = [];
+let selected = '';
+/** @type {(id: string) => void} */
+let markSelected = () => {};
+
+/**
+ * Rooms from home.json, and the devices shown under the panel: the favourites
+ * plus whatever home.json leaves out of every room. Without home.json, one
+ * room per kind of device.
+ */
 function rooms() {
   const home = store.home;
   const ids = [...store.devices.keys()];
-  const favs = new Set(home ? home.favorites : ids.filter((id) => isFeeder({ id }) || id === 'pc'));
+  const favs = home ? home.favorites : ids.filter((id) => isFeeder({ id }) || id === 'pc');
+  const fav = new Set(favs);
   if (!home || !home.rooms.length) {
-    // no layout yet: one card per kind
     /** @type {[string, string][]} */
     const kinds = [['light', '조명'], ['heater', '난방'], ['fan', '환기']];
-    const out = kinds.map(([k, name]) => ({ id: k, name, devices: ids.filter((id) => !favs.has(id) && (store.devices.get(id)?.kind ?? kindOf(id)) === k) }));
-    const placed = new Set(out.flatMap((r) => r.devices));
-    out.push({ id: 'other', name: '기타', devices: ids.filter((id) => !placed.has(id) && !favs.has(id)) });
-    return { list: out.filter((r) => r.devices.length), favs: [...favs] };
+    const list = kinds.map(([k, name]) => ({ id: k, name, devices: ids.filter((id) => !fav.has(id) && (store.devices.get(id)?.kind ?? kindOf(id)) === k) }));
+    const placed = new Set(list.flatMap((r) => r.devices));
+    const rest = ids.filter((id) => !placed.has(id) && !fav.has(id));
+    return { list: list.filter((r) => r.devices.length), always: [...favs, ...rest], grid: undefined };
   }
   const placed = new Set(home.rooms.flatMap((r) => r.devices));
-  const other = ids.filter((id) => !placed.has(id) && !favs.has(id));
-  const list = other.length ? [...home.rooms, { id: 'other', name: '기타', devices: other }] : home.rooms;
-  return { list, favs: home.favorites };
+  const rest = ids.filter((id) => !placed.has(id) && !fav.has(id));
+  return { list: home.rooms, always: [...favs, ...rest], grid: home.plan };
+}
+
+/** The room the panel opens with: the one with the most devices. */
+function firstRoom() {
+  let best = roomList.find((r) => r.devices.length);
+  for (const r of roomList) if (best && r.devices.length > best.devices.length) best = r;
+  return best ? best.id : '';
+}
+
+function compose() {
+  binders = new Map(planBinders);
+  for (const m of [roomBinders, alwaysBinders, miniBinders]) {
+    for (const [id, us] of m) binders.set(id, [...(binders.get(id) || []), ...us]);
+  }
+}
+
+/** Opens a room in the panel. @param {string} id */
+function select(id) {
+  if (id === selected) return;
+  selected = id;
+  markSelected(id);
+  roomBinders = buildRoom($('room'), store, roomList.find((r) => r.id === id));
+  compose();
+  schedule(null);
 }
 
 function relayout() {
-  const { list, favs } = rooms();
-  const key = JSON.stringify([list, favs]);
+  const { list, always, grid } = rooms();
+  const key = JSON.stringify([list, always, grid]);
   if (key === layoutKey) return false;
   layoutKey = key;
-  binders = buildRooms($('rooms'), store, list);
-  for (const [id, us] of buildFavorites($('favorites'), store, favs)) binders.set(id, [...(binders.get(id) || []), ...us]);
+  roomList = list;
+  const plan = buildPlan($('plan'), store, list, grid, select);
+  planBinders = plan.binders;
+  markSelected = plan.select;
+  miniBinders = buildPlan($('idle-plan'), store, list, grid, () => {}).binders;
+  alwaysBinders = buildAlways($('always'), store, always);
+  if (!list.some((r) => r.id === selected && r.devices.length)) selected = firstRoom();
+  markSelected(selected);
+  roomBinders = buildRoom($('room'), store, list.find((r) => r.id === selected));
+  compose();
   return true;
 }
 
@@ -115,13 +166,13 @@ function banner() {
   let msg = '';
   if (!store.token) msg = '토큰이 없어요. 주소 끝에 #t=토큰 을 붙여 여세요';
   else if (store.refused) msg = '토큰이 맞지 않아요. 주소 끝에 #t=토큰 을 붙여 다시 여세요';
-  else if (!store.connected) msg = '서버와 연결이 끊겼어요 · 다시 연결 중' + (store.lastUpdate ? ' · 마지막 갱신 ' + hm(store.lastUpdate) : '');
+  else if (!store.connected) msg = '서버와 연결이 끊겼어요. 다시 연결하는 중' + (store.lastUpdate ? ', 마지막 갱신 ' + hm(store.lastUpdate) : '');
   else if (wallpad.length && wallpad.every((d) => !d.online)) msg = '월패드(sHome)와 연결이 끊겼어요';
   b.textContent = msg;
   b.hidden = !msg;
   document.body.classList.toggle('offline', !store.connected);
   conn.classList.toggle('ok', store.connected);
-  /** @type {HTMLElement} */ (conn.lastElementChild).textContent = store.connected ? '연결됨' : '연결 중';
+  conn.textContent = store.connected ? '연결됨' : '연결 중';
 }
 
 /** @type {string[]} */
@@ -182,6 +233,7 @@ let idleTimer;
 function setIdle(/** @type {boolean} */ on) {
   $('idle').hidden = !on;
   document.body.classList.toggle('idling', on);
+  if (on) select(firstRoom()); // whoever comes next starts from the main room
 }
 function awake() {
   clearTimeout(idleTimer);

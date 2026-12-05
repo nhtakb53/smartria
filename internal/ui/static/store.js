@@ -9,8 +9,8 @@ import { openStream } from './sse.js';
  * @typedef {{on: boolean, current?: number, target?: number, min?: number, max?: number, speed?: string}} State
  * @typedef {{id: string, kind: string, name: string, online: boolean, pending: boolean, state: State}} Device
  * @typedef {{on?: boolean, target?: number, speed?: string}} Command
- * @typedef {{id: string, name: string, devices: string[]}} Room
- * @typedef {{rooms: Room[], favorites: string[], night?: {from: string, to: string}}} Home
+ * @typedef {{id: string, name: string, devices: string[], at?: number[]}} Room  at: [column, row, width, height] on the plan grid
+ * @typedef {{rooms: Room[], favorites: string[], plan?: {cols: number, rows: number}, night?: {from: string, to: string}}} Home
  * @typedef {{cmd: Command, at: number, seenPending: boolean}} Want
  */
 
@@ -127,8 +127,7 @@ export class Store {
     const ok = isFeeder(d) ? w.seenPending : matches(d, w.cmd);
     if (ok) {
       this.wants.delete(d.id);
-      this.done.set(d.id, Date.now());
-      if (isFeeder(d)) this.notice(d.name + ': 급식했어요');
+      this.done.set(d.id, Date.now()); // success shows on the control itself; notices are for failures
     } else if (w.seenPending) {
       // the server finished with the command and the state did not change
       this.wants.delete(d.id);
