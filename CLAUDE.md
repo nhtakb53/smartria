@@ -38,6 +38,7 @@ smartria(스마트리아)는 아파트 월패드 기기를 Google Nest Hub 음�
 | `docs/home-setup.md` | 집에서 Google Home에 브리지를 등록하고 음성을 시험하는 순서 |
 | `private/` | 공개하지 않는 메모(장비 이력, 앱 분석, 제품 아이디어). git에서 제외한다 |
 | `docs/design.md` | 설계 초안 |
+| `docs/dashboard.md` | 대시보드(Hub·태블릿·폰 화면) 설계. 근거 조사는 `docs/research/09-dashboard.md` |
 | `docs/research/` | 조사와 실측 결과 |
 | `experiments/hubcheck/` | Nest Hub 확인 도구(Go 별도 모듈). 사용법은 그 폴더 README |
 | `experiments/shomecheck/` | sHome 월패드 API 읽기 전용 확인 도구(Go 별도 모듈). 계정은 집 PC의 `~/.config/smartria/shome.env` |
