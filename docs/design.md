@@ -11,6 +11,7 @@
 | `03-voice.md` | 음성 방아쇠, 호출어, 한국어 STT·TTS, 마이크 |
 | `04-hubcheck-results.md` | Nest Hub 실측: 화면 유지, 브라우저, 소리, 마이크 |
 | `06-shome.md` | 아파트 월패드(sHome) 클라우드 API 연동 |
+| `09-dashboard.md` | 대시보드: Go GUI, Go와 화면 연동, 스마트홈 대시보드 동향과 논문. 설계는 `docs/dashboard.md` |
 
 ## 1. 목표
 
@@ -58,14 +59,14 @@
 [Nest Hub 2세대]
   전용 화면 (우리 수신기 웹페이지)
      ▲ Cast로 띄우기, 다시 띄우기
-     ▲ WebSocket: 상태 받기, 터치 요청 보내기
+     ▲ SSE로 상태 받기, POST로 명령 보내기
   "OK Google, 잘 자"
      └ Google 루틴 → Matter 가상 기기 켜기
 
 [Jetson]
   smartria (Go 바이너리)
      cast      Hub 찾기, 우리 앱 띄우기, 닫히면 다시 띄우기
-     web       수신기 파일, API, WebSocket, TTS 음성 파일
+     web       화면 파일, API, SSE, TTS 음성 파일
      routine   루틴 실행
      device    ThinQ / SmartThings / Matter 어댑터, 상태 저장
   smartria-voice (Go, 2단계)
@@ -103,7 +104,7 @@ Hub 상태를 주기적으로 확인하고 상황에 따라 움직인다.
   - `touchScreenOptimizedApp: true`로 터치 앱으로 등록한다.
   - `disableIdleTimeout: true`로 대기 시간 제한을 끈다.
   - 미디어 오버레이를 숨긴다.
-- 서버와 WebSocket으로 연결해 기기 상태와 화면 장면을 받는다. 터치는 요청으로 보낸다. 끊기면 다시 연결한다.
+- 서버와 SSE로 연결해 기기 상태를 받고, 터치는 POST 명령으로 보낸다. 끊기면 다시 연결한다. 화면 배치, 상태 표시, 서버 쪽 변경은 `docs/dashboard.md`(2026-12-06)를 따른다.
 - 화면 구성(초안)
   - 캐릭터: 시간, 날씨, 집 상태, 루틴 실행에 따라 장면이 바뀐다. 잠, 외출, 기다림 같은 장면이다.
   - 기기 버튼: 자주 쓰는 기기와 루틴 몇 개.
@@ -128,8 +129,8 @@ A로 시작하고, 문제가 생기면 B로 옮긴다.
 
 | 경로 | 하는 일 |
 |---|---|
-| `GET /receiver/` | 수신기 화면 파일(바이너리에 포함) |
-| `GET /ws` | 화면과의 실시간 연결: 상태 전달, 터치 요청 받기 |
+| `GET /ui/` | 화면 파일(바이너리에 포함). Hub, 태블릿, 폰이 같이 쓴다 |
+| `GET /api/events` | SSE: 상태 변경 전달(`docs/dashboard.md` 4절) |
 | `GET /api/devices` | 기기 목록과 상태 |
 | `POST /api/devices/{id}/command` | 기기 명령 |
 | `POST /api/routines/{id}/run` | 루틴 실행 |
@@ -265,14 +266,14 @@ USB 마이크(처음에는 집에 있는 것, 부족하면 ReSpeaker Lite)
 ## 7. 흐름 예시
 
 **화면 터치로 에어컨 끄기**
-1. 화면의 에어컨 버튼 터치 → WebSocket으로 `command` 요청.
+1. 화면의 에어컨 버튼 터치 → `POST /api/devices/{id}/command`.
 2. smartria가 thinq 어댑터로 명령을 보낸다.
 3. ThinQ MQTT로 상태 변화가 오면 화면에 반영하고, 화면이 반응한다.
 
 **Hub가 기본 화면으로 돌아감**
 1. cast 지킴이가 상태 확인에서 우리 앱이 없음을 안다.
 2. 다른 앱이 재생 중이 아니면 우리 앱을 띄운다.
-3. 수신기가 WebSocket으로 다시 연결해 현재 상태를 받는다.
+3. 수신기가 SSE로 다시 연결해 현재 상태를 받는다.
 
 ## 8. 배포
 
@@ -298,8 +299,8 @@ smartria/
     smartria-voice/    2단계 음성 프로세스
   internal/
     cast/               Hub 찾기, Cast 클라이언트, 화면 지킴이
-    web/                HTTP, WebSocket, 토큰
-    receiver/           수신기 화면 파일(embed)
+    web/                HTTP, SSE, 토큰
+    ui/                 화면 파일(embed). docs/dashboard.md 6절
     device/             공통 모양, 상태 저장
       shome/
       thinq/
