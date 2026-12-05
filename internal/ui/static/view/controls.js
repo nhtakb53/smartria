@@ -4,6 +4,7 @@
 // element and an update function called when its device changes.
 
 import { h, deg, holdToAct } from './dom.js';
+import { icon } from './icons.js';
 
 /**
  * @typedef {import('../store.js').Store} Store
@@ -41,17 +42,18 @@ export function usable(store, id) {
   return d && d.online && store.connected && !store.progress(id).busy ? d : undefined;
 }
 
+/** Turns a light (or any on/off device) the other way. @param {Store} store @param {string} id */
+export function flip(store, id) {
+  const d = usable(store, id);
+  if (d) store.command(id, { on: !d.state.on });
+}
+
 /** @param {Device | undefined} d @param {Progress} p @param {string} on @param {string} off */
 function word(d, p, on, off) {
   if (!d) return '없음';
   if (!d.online) return '연결 안 됨';
   if (p.busy) return busyText(p, d.state.on);
   return d.state.on ? on : off;
-}
-
-/** The ceiling-light mark of a wiring plan: a circle with a cross. */
-export function fixture() {
-  return h('span', { class: 'fx', 'aria-hidden': 'true' }, h('i'));
 }
 
 /** @param {HTMLElement} el @param {Device | undefined} d @param {Progress} p */
@@ -61,23 +63,28 @@ function mark(el, d, p) {
   el.classList.toggle('lost', !d || !d.online);
 }
 
+/** A switch drawn for a row; the row itself is the button. */
+function knob() {
+  return h('span', { class: 'switch', 'aria-hidden': 'true' }, h('i'));
+}
+
+/** @param {HTMLElement} n @param {HTMLElement} s */
+function words(n, s) {
+  return h('span', { class: 'txt' }, n, s);
+}
+
 /** A light, or any device that only turns on and off. @param {Store} store @param {string} id @returns {Control} */
 export function lightRow(store, id) {
   const n = h('span', { class: 'n' });
   const s = h('span', { class: 's' });
-  const el = h('button', {
-    class: 'row light',
-    type: 'button',
-    onclick: () => {
-      const d = usable(store, id);
-      if (d) store.command(id, { on: !d.state.on });
-    },
-  }, fixture(), n, s);
+  const el = h('button', { class: 'row light', type: 'button', role: 'switch', onclick: () => flip(store, id) },
+    icon('lamp'), words(n, s), knob());
   return {
     el,
     update(d, p) {
       n.textContent = d ? d.name : id;
       s.textContent = word(d, p, '켜짐', '꺼짐');
+      el.setAttribute('aria-checked', String(!!d && d.state.on));
       mark(el, d, p);
     },
   };
@@ -90,14 +97,8 @@ export function heaterBlock(store, id) {
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let timer;
   const s = h('span', { class: 's' });
-  const power = h('button', {
-    class: 'row power',
-    type: 'button',
-    onclick: () => {
-      const d = usable(store, id);
-      if (d) store.command(id, { on: !d.state.on });
-    },
-  }, h('span', { class: 'n' }, '난방'), s);
+  const power = h('button', { class: 'row power', type: 'button', role: 'switch', onclick: () => flip(store, id) },
+    icon('heat'), words(h('span', { class: 'n' }, '바닥 난방'), s), knob());
   const target = h('output', { class: 'target' });
   /** @param {number} delta */
   const step = (delta) => {
@@ -125,10 +126,12 @@ export function heaterBlock(store, id) {
   const update = (d, p) => {
     const on = !!d && d.state.on;
     s.textContent = word(d, p, '켜짐', '꺼짐');
+    power.setAttribute('aria-checked', String(on));
     const shown = draft ?? (p.want && p.want.target !== undefined ? p.want.target : d && d.state.target);
     target.textContent = deg(shown);
     target.classList.toggle('draft', draft !== undefined || (!!p.want && p.want.target !== undefined));
     mark(el, d, p);
+    mark(power, d, p);
     minus.toggleAttribute('disabled', !on);
     plus.toggleAttribute('disabled', !on);
   };
@@ -154,7 +157,7 @@ export function fanBlock(store, id) {
     seg.append(b);
   }
   const s = h('span', { class: 's' });
-  const el = h('div', { class: 'fan' }, h('p', { class: 'label' }, h('span', { class: 'n' }, '환기'), s), seg);
+  const el = h('div', { class: 'fan' }, h('p', { class: 'label' }, icon('fan'), words(h('span', { class: 'n' }, '환기'), s)), seg);
   return {
     el,
     update(d, p) {
@@ -164,7 +167,7 @@ export function fanBlock(store, id) {
         b.setAttribute('aria-pressed', String(v === cur));
         b.classList.toggle('wanted', p.busy && v === want);
       }
-      s.textContent = !d ? '' : !d.online ? '연결 안 됨' : p.busy ? busyText(p, d.state.on) : '';
+      s.textContent = !d ? '' : !d.online ? '연결 안 됨' : p.busy ? busyText(p, d.state.on) : d.state.on ? '돌아가는 중' : '꺼짐';
       mark(el, d, p);
     },
   };
@@ -174,7 +177,8 @@ export function fanBlock(store, id) {
 export function feederRow(store, id) {
   const n = h('span', { class: 'n' });
   const s = h('span', { class: 's' });
-  const el = h('button', { class: 'row feed', type: 'button' }, h('i', { class: 'fill', 'aria-hidden': 'true' }), n, s);
+  const act = h('span', { class: 'act' }, h('i', { class: 'fill', 'aria-hidden': 'true' }), h('b', {}, '밥 주기'));
+  const el = h('button', { class: 'row feed', type: 'button' }, icon('bowl'), words(n, s), act);
   const cooling = () => Date.now() - (store.done.get(id) || 0) < FEED_COOLDOWN_MS;
   holdToAct(el, HOLD_MS, () => !!usable(store, id) && !cooling(), () => store.command(id, { on: true }));
   /** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -196,6 +200,7 @@ export function feederRow(store, id) {
 export function wakeRow(store, id) {
   const n = h('span', { class: 'n' });
   const s = h('span', { class: 's' });
+  const act = h('span', { class: 'act' }, h('b', {}, '켜기'));
   const el = h('button', {
     class: 'row wake',
     type: 'button',
@@ -203,12 +208,12 @@ export function wakeRow(store, id) {
       const d = usable(store, id);
       if (d && !d.state.on) store.command(id, { on: true });
     },
-  }, n, s);
+  }, icon('monitor'), words(n, s), act);
   return {
     el,
     update(d, p) {
       n.textContent = d ? d.name : id;
-      s.textContent = !d ? '없음' : !d.online ? '연결 안 됨' : p.busy ? '켜는 중' : d.state.on ? '켜져 있음' : '켜기';
+      s.textContent = !d ? '없음' : !d.online ? '연결 안 됨' : p.busy ? '켜는 중' : d.state.on ? '켜져 있음' : '꺼져 있음';
       mark(el, d, p);
     },
   };
@@ -223,5 +228,3 @@ export function controlFor(store, id) {
   if (id === 'pc') return wakeRow(store, id);
   return lightRow(store, id);
 }
-
-export { deg };

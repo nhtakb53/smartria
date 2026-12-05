@@ -1,11 +1,13 @@
 // @ts-check
 // The floor plan. Each room sits where home.json puts it ("at": column, row,
 // width, height on the plan grid) and the walls are the gaps between rooms.
-// A room's floor is lit while any of its lights is on and carries a fine
-// hatch while its floor heating runs. Pressing a room opens it in the panel.
+// A lit lamp throws a pool of light on its room's floor; a room whose floor
+// heating is still below its target warms from the floor up. Pressing a lamp turns it on or off; pressing anywhere
+// else in a room opens that room in the panel.
 
 import { h, deg } from './dom.js';
-import { fixture, kindOf } from './controls.js';
+import { kindOf, flip } from './controls.js';
+import { icon } from './icons.js';
 
 /**
  * @typedef {import('../store.js').Store} Store
@@ -14,6 +16,11 @@ import { fixture, kindOf } from './controls.js';
  */
 
 const SPEED = /** @type {Record<string, string>} */ ({ low: '약', medium: '중', high: '강' });
+
+/** "식탁 불" → "식탁": the room already says what kind of thing it is. @param {string} name */
+function short(name) {
+  return name.replace(/\s*불$/, '') || name;
+}
 
 /**
  * @param {HTMLElement} root
@@ -26,7 +33,7 @@ const SPEED = /** @type {Record<string, string>} */ ({ low: '약', medium: '중'
 export function buildPlan(root, store, rooms, grid, onSelect) {
   /** @type {Map<string, Updater[]>} */
   const binders = new Map();
-  /** @type {Map<string, HTMLElement>} */
+  /** @type {Map<string, {cell: HTMLElement, pick: HTMLElement}>} */
   const cells = new Map();
   const placed = !!grid && rooms.every((r) => r.at && r.at.length === 4);
   root.classList.toggle('auto', !placed);
@@ -47,38 +54,58 @@ export function buildPlan(root, store, rooms, grid, onSelect) {
       return h('div', { class: 'cell bare', style }, h('span', { class: 'n' }, room.name));
     }
     const lights = room.devices.filter((id) => (store.devices.get(id)?.kind ?? kindOf(id)) === 'light');
-    const marks = lights.map(() => fixture());
+    const lamps = lights.map((id) => {
+      const label = h('span', { class: 'l' });
+      const btn = h('button', {
+        class: 'fx',
+        type: 'button',
+        role: 'switch',
+        onclick: () => {
+          flip(store, id);
+          onSelect(room.id); // the panel shows the light's progress
+        },
+      }, h('span', { class: 'bulb' }, icon('lamp')), label);
+      return { id, btn, label };
+    });
+    const temp = h('span', { class: 't' });
     const meta = h('span', { class: 'm' });
-    const cell = h('button', {
-      class: 'cell',
-      type: 'button',
-      style,
-      'aria-pressed': 'false',
-      onclick: () => onSelect(room.id),
-    }, h('span', { class: 'n' }, room.name), h('span', { class: 'fxs' }, ...marks), meta);
-    cells.set(room.id, cell);
+    const pick = h('button', { class: 'pick', type: 'button', 'aria-pressed': 'false', 'aria-label': room.name + ' 자세히', onclick: () => onSelect(room.id) });
+    const cell = h('div', { class: 'cell', style },
+      pick,
+      h('span', { class: 'top' }, h('span', { class: 'n' }, room.name), temp),
+      h('span', { class: 'fxs' }, ...lamps.map((l) => l.btn)),
+      meta);
+    cells.set(room.id, { cell, pick });
 
     const update = () => {
       const ds = room.devices.map((id) => store.devices.get(id));
-      let lit = false;
-      lights.forEach((id, i) => {
+      let lit = 0;
+      for (const { id, btn, label } of lamps) {
         const d = store.devices.get(id);
         const on = !!d && d.state.on;
-        lit = lit || on;
-        marks[i].classList.toggle('on', on);
-        marks[i].classList.toggle('busy', store.progress(id).busy);
-        marks[i].classList.toggle('lost', !d || !d.online);
-      });
+        if (on) lit++;
+        const name = d ? d.name : id;
+        label.textContent = short(name);
+        btn.setAttribute('aria-label', name);
+        btn.setAttribute('aria-checked', String(on));
+        btn.classList.toggle('on', on);
+        btn.classList.toggle('busy', store.progress(id).busy);
+        btn.classList.toggle('lost', !d || !d.online);
+      }
       const heater = ds.find((d) => d && d.kind === 'heater');
       const fan = ds.find((d) => d && d.kind === 'fan');
-      /** @type {string[]} */
-      const words = [];
-      if (heater && heater.state.current !== undefined) words.push(deg(heater.state.current));
-      if (heater && heater.state.on) words.push('난방 ' + deg(heater.state.target));
-      if (fan && fan.state.on) words.push('환기 ' + (SPEED[fan.state.speed || ''] || ''));
-      meta.replaceChildren(...words.map((w) => h('span', {}, w)));
-      cell.classList.toggle('lit', lit);
-      cell.classList.toggle('heat', !!heater && heater.state.on);
+      temp.textContent = heater && heater.state.current !== undefined ? deg(heater.state.current) : '';
+      /** @type {HTMLElement[]} */
+      const tags = [];
+      if (heater && heater.state.on) tags.push(h('span', { class: 'tag heat' }, icon('heat'), '난방 ' + deg(heater.state.target)));
+      if (fan && fan.state.on) tags.push(h('span', { class: 'tag air' }, icon('fan'), '환기 ' + (SPEED[fan.state.speed || ''] || '')));
+      meta.replaceChildren(...tags);
+      cell.classList.toggle('lit', lit > 0);
+      const on = !!heater && heater.state.on;
+      cell.classList.toggle('heat', on);
+      const cur = heater && heater.state.current;
+      const want = heater && heater.state.target;
+      cell.classList.toggle('warming', on && (cur === undefined || want === undefined || cur < want));
       cell.classList.toggle('busy', room.devices.some((id) => store.progress(id).busy));
       cell.classList.toggle('lost', ds.some((d) => d && !d.online));
     };
@@ -90,7 +117,10 @@ export function buildPlan(root, store, rooms, grid, onSelect) {
   return {
     binders,
     select(id) {
-      for (const [rid, cell] of cells) cell.setAttribute('aria-pressed', String(rid === id));
+      for (const [rid, { cell, pick }] of cells) {
+        cell.classList.toggle('sel', rid === id);
+        pick.setAttribute('aria-pressed', String(rid === id));
+      }
     },
   };
 }

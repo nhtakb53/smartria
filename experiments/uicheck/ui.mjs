@@ -31,7 +31,8 @@ const size = (w, h, mobile) => send('Emulation.setDeviceMetricsOverride', { widt
 const go = async (q) => { await send('Page.navigate', { url: base + q }); await sleep(2500); };
 const log = (...a) => console.log(...a);
 const status = (name) => ev(`(() => { const b = [...document.querySelectorAll('.row')].find(b => b.textContent.includes(${JSON.stringify(name)})); return b ? b.className + ' | ' + b.querySelector('.s').textContent : 'none'; })()`);
-const room = (name) => ev(`(() => { const c = [...document.querySelectorAll('#plan .cell')].find(c => c.querySelector('.n').textContent === ${JSON.stringify(name)}); c.click(); return c.className; })()`);
+const room = (name) => ev(`(() => { const c = [...document.querySelectorAll('#plan .cell')].find(c => c.querySelector('.n').textContent === ${JSON.stringify(name)}); c.querySelector('.pick').click(); return c.className; })()`);
+const lamp = (name) => ev(`(() => { const b = [...document.querySelectorAll('#plan .fx')].find(b => b.getAttribute('aria-label') === ${JSON.stringify(name)}); b.click(); return b.className; })()`);
 const cell = (name) => ev(`(() => { const c = [...document.querySelectorAll('#plan .cell')].find(c => c.querySelector('.n').textContent === ${JSON.stringify(name)}); return c.className + ' | ' + c.querySelector('.m')?.textContent; })()`);
 const toast = () => ev(`(() => { const t = document.getElementById('toast'); return t.hidden ? '(none)' : t.textContent; })()`);
 
@@ -45,8 +46,8 @@ log('conn:', await ev(`document.getElementById('conn').textContent`));
 log('plan:', await ev(`[...document.querySelectorAll('#plan .cell .n')].map(h => h.textContent).join(',')`), '| panel:', await ev(`document.querySelector('.room h2').textContent`));
 await shot('t0-start');
 
-// 1. light that works: pending, then on
-await ev(`[...document.querySelectorAll('.row.light')].find(b => b.textContent.includes('식탁')).click()`);
+// 1. a lamp tapped on the plan: pending, then on (the panel shows it too)
+log('식탁 lamp tap:', await lamp('식탁 불'));
 await sleep(300);
 log('식탁 after 0.3s:', await status('식탁'));
 await shot('t1-pending');
@@ -72,6 +73,13 @@ log('거실 난방 after send:', await status('난방'));
 await shot('t3-heater');
 await sleep(7500);
 log('거실 난방 settled:', await status('난방'), await ev(`document.querySelector('.heater .target').textContent`), '| cell:', await cell('거실'));
+
+// 3b. all lights in the room off with one press
+await ev(`document.querySelector('.alloff').click()`);
+await sleep(300);
+log('all off after 0.3s:', await status('거실 불'), '/', await status('식탁 불'));
+await sleep(3500);
+log('all off after 3.8s:', await status('거실 불'), '/', await status('식탁 불'), '| cell:', await cell('거실'), '| button hidden:', await ev(`document.querySelector('.alloff').hidden`));
 
 // 4. feeder: a short press does nothing, a 1 s press feeds
 const press = (ms) => ev(`new Promise(r => { const f = document.querySelector('.feed'); f.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true})); setTimeout(() => { f.dispatchEvent(new PointerEvent('pointerup', {bubbles: true})); r(); }, ${ms}); })`);
