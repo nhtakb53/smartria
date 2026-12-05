@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>smartria</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="clock"><b id="time">--:--</b><span id="date"></span></div>
+  <ul class="summary" id="summary" aria-label="집 상태 요약"></ul>
+  <div class="conn" id="conn"><i></i><span>연결 중</span></div>
+</header>
+<div class="banner" id="banner" hidden></div>
+<main class="body">
+  <section class="rooms" id="rooms" aria-label="방"></section>
+  <aside class="favorites" id="favorites" aria-label="자주 쓰는 것"></aside>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+<div class="idle" id="idle" hidden>
+  <b id="idle-time">--:--</b>
+  <span id="idle-date"></span>
+  <ul class="summary" id="idle-summary"></ul>
+</div>
+<noscript>이 화면은 자바스크립트가 필요합니다.</noscript>
+</body>
+</html>

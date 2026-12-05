@@ -80,14 +80,17 @@
 - `pending`은 이미 있다. 대기 중인 목표값을 함께 주면 화면이 "23°로 바꾸는 중"이라고 쓸 수 있다.
 
 **`home.json`(Jetson에만 둔다).**
-- 지금 있는 `names.json`을 넓힌 파일이다.
-- 기기 이름에 집 강아지 이름이 들어가므로 저장소에는 넣지 않는다. 저장소에는 자리표시 예시만 둔다.
+- 방과 순서, 즐겨찾기, 밤 시간을 적는다. 기기 이름은 지금처럼 `names.json`에 둔다.
+- 기기 이름에 집 강아지 이름이 들어가므로 이 파일들은 저장소에 넣지 않는다. 저장소에는 자리표시 예시만 둔다(`cmd/smartria-demo`).
+- 방에 적은 순서대로 카드 안에 그린다. 어느 방에도, 즐겨찾기에도 없는 기기는 마지막 "기타" 카드로 간다. 파일이 없으면 종류별(조명, 난방, 환기, 기타) 카드로 그린다.
 
 ```json
 {
-  "rooms": [{"id": "living", "name": "거실"}, {"id": "main", "name": "안방"}],
-  "devices": {"light-01": {"name": "거실 불", "room": "living"}},
-  "favorites": ["routine:good-night", "feeder-5", "pc"],
+  "rooms": [
+    {"id": "living", "name": "거실", "devices": ["light-01", "light-02", "heater-01"]},
+    {"id": "kitchen", "name": "주방", "devices": ["light-07", "fan-01"]}
+  ],
+  "favorites": ["feeder-5", "pc"],
   "night": {"from": "22:00", "to": "07:00"}
 }
 ```
@@ -123,12 +126,13 @@
 - 루틴과 자주 쓰는 기기를 둔다.
 - 급식은 1초 길게 눌러야 동작하고, 마지막 급식 시각과 회분을 함께 보여 준다.
   - 2026-12-03 시험 때 8분 사이에 20회분이 나갔다. 실수로 누르는 일을 막아야 한다.
+  - D1: 길게 누르기와 급식 뒤 1분 동안 "방금 급식함"(다시 누를 수 없음)까지 했다. 마지막 급식 시각은 서버의 `changed`가 생기면(D2) 보인다.
 
 **세로 화면(폰)**
 - 요약 → 즐겨찾기 → 방 카드 순서로 세로로 쌓는다.
 
 **크기**
-- Hub는 터치 대상을 최소 64px, 방 이름과 시계는 멀리서 읽히는 크기로 한다.
+- 터치 대상은 D1에서 높이 56px(환기 단 버튼 48px)로 했다. 방 이름 21px, 시계 44px, 유휴 화면 시계 150px.
 - 폰은 최소 44px로 한다.
 - 실제 크기는 Hub에서 보고 정한다.
 
@@ -155,17 +159,25 @@
 
 ```text
 internal/ui/
-  ui.go            //go:embed static
+  ui.go              //go:embed static, /ui/로 내줌(no-cache)
   static/
     index.html
-    app.js         시작, 화면 크기에 따라 배치 고르기
-    store.js       상태 맵, SSE 리더, 명령 보내기
-    view/*.js      summary, room, favorite, banner, idle (Shadow DOM 없는 custom element)
-    cast.js        UA에 CrKey가 있을 때만 CAF를 불러 touchScreenOptimizedApp, disableIdleTimeout 설정
+    app.js           시작: 토큰, 배치, 프레임 단위 그리기, 배너·알림, 시계, 유휴·밤
+    store.js         기기 상태 맵, 보낸 명령의 진행과 성공·실패 판정
+    sse.js           fetch로 읽는 SSE(Bearer 헤더, 무제한 재연결, 45초 무응답 감시)
+    view/dom.js      요소 만들기, 길게 누르기
+    view/room.js     방 카드: 조명, 난방(− +), 환기(끔·약·중·강)
+    view/favorite.js 즐겨찾기 열: 급식(길게), PC 켜기
+    view/summary.js  요약 줄
+    cast.js          UA에 CrKey가 있을 때만 CAF를 불러 touchScreenOptimizedApp, disableIdleTimeout 설정
     style.css
-    api.d.ts       생성 파일(coder/guts)
-    demo.json      가짜 데이터(?demo=1)
+cmd/smartria-demo/   가짜 기기로 화면을 띄우는 서버(localhost:8731). 실제 API 코드(internal/web)를 그대로 쓴다
+experiments/uicheck/ 헤드리스 Edge를 DevTools로 움직여 누르기·실패·급식·연결 끊김을 확인하는 Node 스크립트
 ```
+
+- 카드는 처음 한 번 만들고, 기기 상태가 바뀌면 그 기기에 묶인 함수가 글자와 클래스만 고친다. 프레임워크도 custom element도 쓰지 않는다.
+- `api.d.ts`(계약)는 D2에서 서버 모양을 바꿀 때 만든다. 지금은 `store.js`의 JSDoc 타입이 그 역할을 한다.
+- 주소 옵션: `?night=1`·`?night=0`은 밤 화면을 켜고 끈다. `?idle=1`은 유휴 화면을 바로 띄우고, `?idle=0`은 유휴 화면을 끈다.
 
 - 그리기
   - SSE `device`가 오면 그 기기 카드만 고친다.
@@ -185,9 +197,16 @@ internal/ui/
   - SSE 순서(hello → device → ready)
   - 느린 구독자도 최신 상태를 받는지(변경 합치기)
   - 계약 golden JSON
-- 화면 확인
-  - `?demo=1`로 띄운 화면을 집 PC의 헤드리스 Edge로 1024x600과 390x844 스크린샷을 찍어 본다.
+- 화면 확인(`experiments/uicheck/README.md`)
+  - `cmd/smartria-demo`로 띄운 화면을 헤드리스 Edge로 열고, DevTools 프로토콜로 누르고 결과를 읽는다. 1024x600과 390x844(폰 흉내)로 스크린샷을 찍는다.
   - 따로 만든 프로필로 띄우고, 끝나면 프로세스가 남지 않았는지 확인한다. 남은 헤드리스 Chrome이 Hub Cast 연결을 막은 일이 있었다(`04-hubcheck-results.md`).
+  - 2026-12-06 D1 결과(모두 통과, 페이지 오류 0)
+    - 조명: 0.3초에 "켜는 중"(점선), 3.8초에 "켜짐"
+    - 바뀌지 않는 기기: "켜는 중" 뒤 "꺼짐"으로 돌아가고 "바뀌지 않았어요" 알림
+    - 난방 +를 두 번: 25°를 파란색으로 보이고, 0.8초 뒤 명령 한 번, "25°로 바꾸는 중" 뒤 확정
+    - 급식: 0.3초 누르면 아무 일 없음, 1.15초 누르면 "급식 중" → "방금 급식함"과 알림
+    - 틀린 토큰: "토큰이 맞지 않아요" 배너
+    - 서버를 끄면 "다시 연결 중 · 마지막 갱신 HH:MM" 배너와 버튼 잠금, 다시 켜면 9초 안에 저절로 붙음
 - Hub 실측(hubcheck에 항목 추가)
   - 한글 글꼴(`document.fonts.check`, 글자 폭 비교)
   - 첫 화면까지 시간, 메모리
@@ -198,10 +217,10 @@ internal/ui/
 
 | 단계 | 내용 | 끝났다는 기준 |
 |---|---|---|
-| D1 | 가짜 데이터로 화면 | 1024x600과 폰 스크린샷이 원칙 1~5를 지킨다 |
+| D1 | 가짜 데이터로 화면. **2026-12-06 끝.** 유휴·밤 화면, 배너, 급식 길게 누르기도 함께 만들었다 | 1024x600과 폰 스크린샷이 원칙 1~5를 지킨다 |
 | D2 | 서버 연결: `/ui/`, SSE 변경 합치기, `hello`·`ready`, `home.json`, `changed`·`checked` | 집 PC 브라우저에서 기기를 제어하고, 음성 명령 결과가 화면에 바로 반영된다 |
 | D3 | Nest Hub에 띄우기. DashCast로 먼저 띄우고, 그다음 화면 지킴이(설계 6.1) | Hub에서 하루 유지, 한글 표시, 터치 동작 |
-| D4 | 유휴·밤 화면, 예외 배너, 급식 길게 누르기 | 밤새 켜 둬도 눈부시지 않고, 연결이 끊기면 바로 보인다 |
+| D4 | Hub에서 유휴·밤 화면과 배너를 밤새 확인하고 다듬기 | 밤새 켜 둬도 눈부시지 않고, 연결이 끊기면 바로 보인다 |
 | D5 | 에너지(비교와 함께), 루틴 다음 실행 예정, 벽 태블릿 | 필요할 때 |
 
 ## 9. 정해야 할 것
