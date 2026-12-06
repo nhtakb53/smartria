@@ -206,45 +206,56 @@ ul { list-style: none; }
 .fx.lost { opacity: .35; }
 
 /* ---- the dog ------------------------------------------------------------
-   Lies in its room, bottom right, above the light (z 2). Coat and ear colours
-   can come from home.json. Poses turn the head at the neck: down on the
-   paws to sleep, into the bowl to eat. */
+   Lies in its room, bottom right, above the light (z 2). Colours follow the
+   dog in the family photos; coat and ear can come from home.json. Sleeping
+   and eating hide the neck and move the head onto the paws or into the bowl. */
 .pet {
-  --coat: oklch(0.87 0.045 78);
-  --coat-2: oklch(0.66 0.080 55);
-  --coat-ink: oklch(0.27 0.030 50);
+  --coat: oklch(0.93 0.025 85);
+  --far: oklch(0.85 0.035 80);
+  --shade: oklch(0.83 0.055 75);
+  --ear: oklch(0.63 0.115 58);
+  --ear-far: oklch(0.54 0.100 55);
+  --ear-in: oklch(0.80 0.065 45);
+  --nose: oklch(0.56 0.070 25);
+  --dog-ink: oklch(0.27 0.030 50);
   display: block;
   width: 96px;
-  aspect-ratio: 94 / 50;
+  aspect-ratio: 102 / 58;
   padding: 0;
 }
 .pet svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.pet .coat, .pet .coat2, .pet .dish { stroke: var(--coat-ink); stroke-width: 1.6; stroke-linejoin: round; }
-.pet .coat { fill: var(--coat); }
-.pet .coat2 { fill: var(--coat-2); }
-.pet .line { fill: none; stroke: var(--coat-ink); stroke-width: 1.4; stroke-linecap: round; }
-.pet .ink { fill: var(--coat-ink); }
-.pet .tail path { fill: none; stroke-linecap: round; }
-.pet .tail .o { stroke: var(--coat-ink); stroke-width: 6.2; }
-.pet .tail .f { stroke: var(--coat); stroke-width: 3; }
-.pet .bowl circle { fill: var(--coat-2); stroke: var(--coat-ink); stroke-width: 1; }
+.pet .coat, .pet .far, .pet .ear, .pet .dish { stroke: var(--dog-ink); stroke-width: 1.5; stroke-linejoin: round; }
+.pet .coat, .pet .neck .fill, .pet .glint { fill: var(--coat); }
+.pet .far { fill: var(--far); }
+.pet .shade { fill: var(--shade); }
+.pet .ear { fill: var(--ear); }
+.pet .far-ear { fill: var(--ear-far); }
+.pet .ear-in { fill: var(--ear-in); }
+.pet .nose { fill: var(--nose); stroke: var(--dog-ink); stroke-width: .8; }
+.pet .line { fill: none; stroke: var(--dog-ink); stroke-width: 1.3; stroke-linecap: round; }
+.pet .ink { fill: var(--dog-ink); }
+.pet .bowl circle { fill: var(--ear); stroke: var(--dog-ink); stroke-width: 1; }
 .pet .dish { fill: var(--ink-2); }
 .pet .zz { fill: var(--ink-2); font-size: 9px; font-weight: 600; }
 .pet .zz text + text { font-size: 7px; }
 .pet .heart { fill: var(--heat); }
-.pet .head, .pet .tail, .pet .heart { transform-box: view-box; }
-.pet .head { transform-origin: 32px 33px; }
-.pet .tail { transform-origin: 81px 37px; }
-.pet .heart { transform-origin: 47px 16px; }
+.pet .head, .pet .ear-n, .pet .ear-f, .pet .tail, .pet .heart { transform-box: view-box; }
+.pet .head { transform-origin: 31px 22px; }
+.pet .ear-n { transform-origin: 33.5px 11.5px; }
+.pet .ear-f { transform-origin: 26px 11.5px; }
+.pet .tail { transform-origin: 84px 39px; }
+.pet .heart { transform-origin: 46px 12px; }
 .pet .shut, .pet .bowl, .pet .zz, .pet .heart { display: none; }
-.pet.sleep .head { transform: translateY(5px) rotate(-14deg); }
-.pet.sleep .tail { transform: rotate(78deg); }
+.pet.sleep .neck, .pet.eat .neck { display: none; }
+.pet.sleep .head { transform: translate(1px, 21px) rotate(3deg); }
+.pet.sleep .ear-n, .pet.sleep .ear-f { transform: rotate(22deg); }
+.pet.sleep .tail { transform: rotate(95deg); }
 .pet.sleep .open { display: none; }
 .pet.sleep .shut, .pet.sleep .zz { display: inline; }
-.pet.eat .head { transform: rotate(-32deg); }
+.pet.eat .head { transform: translate(-1.5px, 15.5px) rotate(-35deg); }
 .pet.eat .bowl { display: inline; }
 .pet.happy .heart { display: inline; }
-.pet.happy:not(.eat) .head { transform: rotate(5deg); }
+.pet.happy:not(.eat) .head { transform: rotate(6deg); }
 .cell .pet { position: absolute; right: var(--s3); bottom: var(--s2); z-index: 2; }
 .row.feed.nudge { background: var(--paper-3); }
 .row.feed.nudge > .ic { color: var(--on); }
@@ -369,14 +380,14 @@ ul { list-style: none; }
   .fx.busy .ic, .row.busy .switch i { animation: wait 1s ease-in-out infinite alternate; }
   .feed.holding .act .fill { transition: transform 1s linear; }
   @keyframes wait { from { opacity: 1; } to { opacity: .35; } }
-  .pet .head, .pet .tail { transition: transform .5s ease-in-out; }
+  .pet .head, .pet .tail, .pet .ear-n, .pet .ear-f { transition: transform .5s ease-in-out; }
   .row.feed { transition: background-color .3s ease-out; }
   /* moving only while something happens: a meal (a minute) or a press */
   .pet.eat .tail, .pet.happy .tail { animation: wag .26s ease-in-out infinite alternate; }
   .pet.eat .head { animation: munch .45s ease-in-out infinite alternate; }
   .pet.happy .heart { animation: love 1.8s ease-out forwards; }
-  @keyframes wag { from { transform: rotate(-14deg); } to { transform: rotate(16deg); } }
-  @keyframes munch { from { transform: rotate(-32deg); } to { transform: rotate(-27deg); } }
+  @keyframes wag { from { transform: rotate(-10deg); } to { transform: rotate(14deg); } }
+  @keyframes munch { from { transform: translate(-1.5px, 15.5px) rotate(-35deg); } to { transform: translate(-1.5px, 15.5px) rotate(-30deg); } }
   @keyframes love { from { transform: translateY(6px) scale(.4); opacity: 0; } 25% { transform: none; opacity: 1; } to { transform: translateY(-8px); opacity: 0; } }
 }
 
