@@ -283,6 +283,7 @@ ul { list-style: none; }
 
 /* tiles under the room: the feeder (hold), the PC, a light no room claims */
 .always { flex: none; margin-top: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
+.always > :only-child { grid-column: 1 / -1; }
 .tile {
   position: relative;
   overflow: hidden;

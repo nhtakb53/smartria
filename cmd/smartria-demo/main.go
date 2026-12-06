@@ -38,7 +38,8 @@ var home = map[string]any{
 		{"id": "room3", "name": "서재", "devices": []string{"light-06", "heater-05"}, "at": []int{0, 5, 4, 4}},
 		{"id": "kitchen", "name": "주방", "devices": []string{"light-07", "light-08", "fan-01"}, "at": []int{4, 5, 8, 4}},
 	},
-	"favorites": []string{"feeder-5", "pc"},
+	"favorites": []string{"feeder-5"},
+	"hidden":    []string{"pc"}, // still served to voice and the API, just not drawn
 	"night":     map[string]string{"from": "22:00", "to": "07:00"},
 }
 
