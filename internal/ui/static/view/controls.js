@@ -178,7 +178,8 @@ export function feederRow(store, id) {
   const n = h('span', { class: 'n' });
   const s = h('span', { class: 's' });
   const act = h('span', { class: 'act' }, h('i', { class: 'fill', 'aria-hidden': 'true' }), h('b', {}, '밥 주기'));
-  const el = h('button', { class: 'row feed', type: 'button' }, icon('bowl'), words(n, s), act);
+  const dog = !!store.home && !!store.home.pet;
+  const el = h('button', { class: 'row feed', type: 'button' }, icon(dog ? 'dog' : 'bowl'), words(n, s), act);
   const cooling = () => Date.now() - (store.done.get(id) || 0) < FEED_COOLDOWN_MS;
   holdToAct(el, HOLD_MS, () => !!usable(store, id) && !cooling(), () => store.command(id, { on: true }));
   /** @type {ReturnType<typeof setTimeout> | undefined} */

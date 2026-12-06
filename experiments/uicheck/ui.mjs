@@ -34,6 +34,7 @@ const status = (name) => ev(`(() => { const b = [...document.querySelectorAll('.
 const room = (name) => ev(`(() => { const c = [...document.querySelectorAll('#plan .cell')].find(c => c.querySelector('.n').textContent === ${JSON.stringify(name)}); c.querySelector('.pick').click(); return c.className; })()`);
 const lamp = (name) => ev(`(() => { const b = [...document.querySelectorAll('#plan .fx')].find(b => b.getAttribute('aria-label') === ${JSON.stringify(name)}); b.click(); return b.className; })()`);
 const cell = (name) => ev(`(() => { const c = [...document.querySelectorAll('#plan .cell')].find(c => c.querySelector('.n').textContent === ${JSON.stringify(name)}); return c.className + ' | ' + c.querySelector('.m')?.textContent; })()`);
+const dog = () => ev(`(() => { const p = document.querySelector('#plan .pet'); return p ? p.className + ' | ' + p.getAttribute('aria-label') : 'none'; })()`);
 const toast = () => ev(`(() => { const t = document.getElementById('toast'); return t.hidden ? '(none)' : t.textContent; })()`);
 
 await send('Page.enable');
@@ -80,6 +81,14 @@ await sleep(300);
 log('all off after 0.3s:', await status('거실 불'), '/', await status('식탁 불'));
 await sleep(3500);
 log('all off after 3.8s:', await status('거실 불'), '/', await status('식탁 불'), '| cell:', await cell('거실'), '| button hidden:', await ev(`document.querySelector('.alloff').hidden`));
+log('dog in the dark room:', await dog());
+
+// 3c. the dog: a press wakes it for a moment and marks the feeder
+await ev(`document.querySelector('#plan .pet').click()`);
+await sleep(300);
+log('dog pressed:', await dog(), '| feeder row:', await ev(`document.querySelector('.row.feed').className`));
+await sleep(2000);
+log('dog after 2.3s:', await dog());
 
 // 4. feeder: a short press does nothing, a 1 s press feeds
 const press = (ms) => ev(`new Promise(r => { const f = document.querySelector('.feed'); f.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true})); setTimeout(() => { f.dispatchEvent(new PointerEvent('pointerup', {bubbles: true})); r(); }, ${ms}); })`);
@@ -90,7 +99,7 @@ await press(1150);
 await sleep(300);
 log('feeder after long press:', await status('밥'));
 await sleep(4500);
-log('feeder done:', await status('밥'), '| toast:', await toast());
+log('feeder done:', await status('밥'), '| toast:', await toast(), '| dog:', await dog());
 await shot('t4-feeder');
 
 // 5. wrong token
