@@ -6,8 +6,8 @@
 //	open http://127.0.0.1:8731/ui/#t=demo
 //
 // It listens on localhost only. Nothing here is real: the names and rooms are
-// placeholders, not this home's. The dog is called by -pet (default "강아지");
-// the real name stays in the home's own home.json, out of this repository.
+// placeholders, not this home's. The device ids are the real server's, so a
+// home.json written for the real home can be tried here with -home.
 package main
 
 import (
@@ -26,28 +26,23 @@ import (
 	"github.com/nhtakb53/smartria/internal/web"
 )
 
-// home is the room layout the screen draws. The real server will read it from
-// ~/.config/smartria/home.json (docs/dashboard.md, D2). "at" places a room on
-// the floor plan grid as [column, row, width, height]; rooms without devices
-// (bath, entrance) are drawn as plain spaces so the plan reads as a flat.
+// home is the room layout the screen draws; the real server reads it from
+// ~/.config/smartria/home.json. "at" places a room on the floor plan grid as
+// [column, row, width, height].
 var home = map[string]any{
 	"plan": map[string]int{"cols": 12, "rows": 9},
 	"rooms": []map[string]any{
-		{"id": "main", "name": "안방", "devices": []string{"light-04", "heater-02"}, "at": []int{0, 0, 4, 5}},
+		{"id": "main", "name": "안방", "devices": []string{"light-04", "heater-03"}, "at": []int{0, 0, 4, 5}},
 		{"id": "living", "name": "거실", "devices": []string{"light-01", "light-02", "light-03", "heater-01"}, "at": []int{4, 0, 5, 5}},
-		{"id": "room2", "name": "작은방", "devices": []string{"light-05", "heater-03"}, "at": []int{9, 0, 3, 5}},
-		{"id": "room3", "name": "서재", "devices": []string{"light-06", "heater-04"}, "at": []int{0, 5, 4, 4}},
-		{"id": "kitchen", "name": "주방", "devices": []string{"light-07", "light-08", "fan-01"}, "at": []int{4, 5, 5, 4}},
-		{"id": "bath", "name": "욕실", "devices": []string{}, "at": []int{9, 5, 3, 2}},
-		{"id": "entry", "name": "현관", "devices": []string{}, "at": []int{9, 7, 3, 2}},
+		{"id": "room2", "name": "작은방", "devices": []string{"light-05", "heater-04"}, "at": []int{9, 0, 3, 5}},
+		{"id": "room3", "name": "서재", "devices": []string{"light-06", "heater-05"}, "at": []int{0, 5, 4, 4}},
+		{"id": "kitchen", "name": "주방", "devices": []string{"light-07", "light-08", "fan-01"}, "at": []int{4, 5, 8, 4}},
 	},
 	"favorites": []string{"feeder-5", "pc"},
 	"night":     map[string]string{"from": "22:00", "to": "07:00"},
-	// the dog lies in its room on the plan and eats when its feeder runs
-	"pet": map[string]any{"name": "강아지", "room": "living", "feeder": "feeder-5"},
 }
 
-func devices(pet string) []device.Device {
+func devices() []device.Device {
 	heater := func(id, name string, on bool, cur, target float64) device.Device {
 		return device.Device{ID: id, Kind: device.KindHeater, Name: name, Online: true, State: device.State{
 			On: on, Current: device.F(cur), Target: device.F(target), Min: device.F(5), Max: device.F(40)}}
@@ -65,12 +60,12 @@ func devices(pet string) []device.Device {
 		light("light-07", "주방 불", false),
 		light("light-08", "베란다 불", false),
 		heater("heater-01", "거실 난방", true, 21, 23),
-		heater("heater-02", "안방 난방", true, 22, 22),
-		heater("heater-03", "작은방 난방", false, 19, 20),
-		heater("heater-04", "서재 난방", false, 20, 21),
+		heater("heater-03", "안방 난방", true, 22, 22),
+		heater("heater-04", "작은방 난방", false, 19, 20),
+		heater("heater-05", "서재 난방", false, 20, 21),
 		{ID: "fan-01", Kind: device.KindFan, Name: "주방 환기", Online: true, State: device.State{On: true, Speed: device.SpeedLow}},
 		{ID: "pc", Kind: device.KindSwitch, Name: "컴퓨터", Online: true},
-		{ID: "feeder-5", Kind: device.KindSwitch, Name: pet + " 밥", Online: true},
+		{ID: "feeder-5", Kind: device.KindSwitch, Name: "밥 5번", Online: true},
 	}
 }
 
@@ -133,9 +128,8 @@ func (f *fake) Command(id string, c device.Command) error {
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8731", "listen address (keep it on localhost)")
 	failIDs := flag.String("fail", "light-08", "comma-separated device ids whose commands never take")
-	pet := flag.String("pet", "강아지", "the dog's name on the screen")
+	homeFile := flag.String("home", "", "a home.json to use instead of the built-in rooms")
 	flag.Parse()
-	home["pet"].(map[string]any)["name"] = *pet
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 
 	hub := device.NewHub()
@@ -145,15 +139,16 @@ func main() {
 			f.fail[id] = true
 		}
 	}
-	hub.PutAll(devices(*pet), f)
+	hub.PutAll(devices(), f)
+
+	homeJSON := func() ([]byte, error) { return json.Marshal(home) }
+	if *homeFile != "" {
+		homeJSON = func() ([]byte, error) { return os.ReadFile(*homeFile) }
+	}
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /ui/", ui.Handler())
-	mux.HandleFunc("GET /api/home", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		_ = json.NewEncoder(w).Encode(home)
-	})
-	mux.Handle("/", (&web.Server{Hub: hub, Token: "demo", Log: log}).Handler())
+	mux.Handle("/", (&web.Server{Hub: hub, Token: "demo", Home: homeJSON, Log: log}).Handler())
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/ui/#t=demo", http.StatusFound)
 	})

@@ -8,8 +8,7 @@
 
 import { Store, isFeeder } from './store.js';
 import { buildPlan } from './view/plan.js';
-import { buildRoom, buildAlways } from './view/panel.js';
-import { buildPet } from './view/pet.js';
+import { buildRoom, buildAlways, panelDevices } from './view/panel.js';
 import { kindOf } from './view/controls.js';
 import { renderSummary } from './view/summary.js';
 import { startCast } from './cast.js';
@@ -47,8 +46,6 @@ let alwaysBinders = new Map();
 let roomBinders = new Map();
 /** @type {Map<string, Updater[]>} the small plan on the idle screen */
 let miniBinders = new Map();
-/** @type {Map<string, Updater[]>} the dog, wherever it is drawn */
-let petBinders = new Map();
 let layoutKey = '';
 /** @type {import('./store.js').Room[]} */
 let roomList = [];
@@ -79,16 +76,21 @@ function rooms() {
   return { list: home.rooms, always: [...favs, ...rest], grid: home.plan };
 }
 
+/** Rooms that open in the panel: the ones with heating or ventilation. */
+function panelRooms() {
+  return roomList.filter((r) => panelDevices(store, r).length);
+}
+
 /** The room the panel opens with: the one with the most devices. */
 function firstRoom() {
-  let best = roomList.find((r) => r.devices.length);
-  for (const r of roomList) if (best && r.devices.length > best.devices.length) best = r;
+  let best = panelRooms()[0];
+  for (const r of panelRooms()) if (best && r.devices.length > best.devices.length) best = r;
   return best ? best.id : '';
 }
 
 function compose() {
   binders = new Map(planBinders);
-  for (const m of [roomBinders, alwaysBinders, miniBinders, petBinders]) {
+  for (const m of [roomBinders, alwaysBinders, miniBinders]) {
     for (const [id, us] of m) binders.set(id, [...(binders.get(id) || []), ...us]);
   }
 }
@@ -105,34 +107,16 @@ function select(id) {
 
 function relayout() {
   const { list, always, grid } = rooms();
-  const pet = store.home && store.home.pet;
-  const key = JSON.stringify([list, always, grid, pet]);
+  const key = JSON.stringify([list, always, grid]);
   if (key === layoutKey) return false;
   layoutKey = key;
   roomList = list;
   const plan = buildPlan($('plan'), store, list, grid, select);
   planBinders = plan.binders;
   markSelected = plan.select;
-  const mini = buildPlan($('idle-plan'), store, list, grid, () => {});
-  miniBinders = mini.binders;
+  miniBinders = buildPlan($('idle-plan'), store, list, grid, () => {}).binders;
   alwaysBinders = buildAlways($('always'), store, always);
-  petBinders = new Map();
-  $('idle-pet').replaceChildren();
-  if (pet && pet.name) {
-    const room = list.find((r) => r.id === pet.room);
-    const night = () => document.body.classList.contains('night');
-    /** @param {HTMLElement | undefined} where @param {boolean} press */
-    const place = (where, press) => {
-      if (!where) return;
-      const p = buildPet(store, pet, room, night, press);
-      where.append(p.el);
-      for (const [id, us] of p.binders) petBinders.set(id, [...(petBinders.get(id) || []), ...us]);
-    };
-    place(plan.cell(pet.room || ''), true);
-    place(mini.cell(pet.room || ''), false);
-    place($('idle-pet'), false);
-  }
-  if (!list.some((r) => r.id === selected && r.devices.length)) selected = firstRoom();
+  if (!panelRooms().some((r) => r.id === selected)) selected = firstRoom();
   markSelected(selected);
   roomBinders = buildRoom($('room'), store, list.find((r) => r.id === selected));
   compose();
@@ -245,12 +229,8 @@ function tick() {
   $('idle-time').textContent = hm(now);
   $('date').textContent = date;
   $('idle-date').textContent = date;
-  const night = isNight(now);
-  if (night !== document.body.classList.contains('night')) {
-    document.body.classList.toggle('night', night);
-    schedule(null); // the dog goes to sleep
-  }
-  setTimeout(tick,60000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50);
+  document.body.classList.toggle('night', isNight(now));
+  setTimeout(tick, 60000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50);
 }
 
 /** @type {ReturnType<typeof setTimeout> | undefined} */

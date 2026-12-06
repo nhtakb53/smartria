@@ -10,8 +10,7 @@ import { openStream } from './sse.js';
  * @typedef {{id: string, kind: string, name: string, online: boolean, pending: boolean, state: State}} Device
  * @typedef {{on?: boolean, target?: number, speed?: string}} Command
  * @typedef {{id: string, name: string, devices: string[], at?: number[]}} Room  at: [column, row, width, height] on the plan grid
- * @typedef {{name: string, room?: string, feeder?: string, coat?: string, ear?: string}} Pet  the dog; coat and ear are CSS colours
- * @typedef {{rooms: Room[], favorites: string[], plan?: {cols: number, rows: number}, night?: {from: string, to: string}, pet?: Pet}} Home
+ * @typedef {{rooms: Room[], favorites: string[], plan?: {cols: number, rows: number}, night?: {from: string, to: string}}} Home
  * @typedef {{cmd: Command, at: number, seenPending: boolean}} Want
  */
 

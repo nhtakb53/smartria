@@ -30,12 +30,30 @@ const shot = async (name) => {
 const size = (w, h, mobile) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile });
 const go = async (q) => { await send('Page.navigate', { url: base + q }); await sleep(2500); };
 const log = (...a) => console.log(...a);
-const status = (name) => ev(`(() => { const b = [...document.querySelectorAll('.row')].find(b => b.textContent.includes(${JSON.stringify(name)})); return b ? b.className + ' | ' + b.querySelector('.s').textContent : 'none'; })()`);
+// what a device shows: a lamp on the plan, the heating row or a tile
+const status = (name) => ev(`(() => {
+  const lamp = [...document.querySelectorAll('#plan .fx')].find(b => b.getAttribute('aria-label') === ${JSON.stringify(name)});
+  if (lamp) return lamp.className + ' | checked=' + lamp.getAttribute('aria-checked');
+  const b = [...document.querySelectorAll('.row, .tile')].find(b => b.textContent.includes(${JSON.stringify(name)}));
+  return b ? b.className + ' | ' + b.querySelector('.s').textContent : 'none';
+})()`);
 const room = (name) => ev(`(() => { const c = [...document.querySelectorAll('#plan .cell')].find(c => c.querySelector('.n').textContent === ${JSON.stringify(name)}); c.querySelector('.pick').click(); return c.className; })()`);
 const lamp = (name) => ev(`(() => { const b = [...document.querySelectorAll('#plan .fx')].find(b => b.getAttribute('aria-label') === ${JSON.stringify(name)}); b.click(); return b.className; })()`);
 const cell = (name) => ev(`(() => { const c = [...document.querySelectorAll('#plan .cell')].find(c => c.querySelector('.n').textContent === ${JSON.stringify(name)}); return c.className + ' | ' + c.querySelector('.m')?.textContent; })()`);
-const dog = () => ev(`(() => { const p = document.querySelector('#plan .pet'); return p ? p.className + ' | ' + p.getAttribute('aria-label') : 'none'; })()`);
 const toast = () => ev(`(() => { const t = document.getElementById('toast'); return t.hidden ? '(none)' : t.textContent; })()`);
+// the smallest pressable thing on the screen, and whether buttons overlap
+const sizes = () => ev(`(() => {
+  const bs = [...document.querySelectorAll('#plan .fx, .row.power, .step, .seg button, .tile')].filter(b => b.offsetParent);
+  const r = bs.map(b => b.getBoundingClientRect());
+  const min = r.reduce((m, x) => Math.min(m, x.width, x.height), 1e9);
+  let overlap = 0;
+  for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) {
+    const a = r[i], b = r[j];
+    if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) overlap++;
+  }
+  const out = r.filter(x => x.right > innerWidth + 1 || x.bottom > innerHeight + 1).length;
+  return bs.length + ' buttons, smallest ' + Math.round(min) + 'px, overlapping ' + overlap + ', off screen ' + out;
+})()`);
 
 await send('Page.enable');
 await send('Runtime.enable');
@@ -45,23 +63,24 @@ await go('/ui/?night=0&idle=0#t=demo');
 log('errors on load:', errs.length ? errs : 'none');
 log('conn:', await ev(`document.getElementById('conn').textContent`));
 log('plan:', await ev(`[...document.querySelectorAll('#plan .cell .n')].map(h => h.textContent).join(',')`), '| panel:', await ev(`document.querySelector('.room h2').textContent`));
+log('buttons:', await sizes());
+log('plan fills to:', await ev(`Math.round(document.getElementById('plan').getBoundingClientRect().bottom)`), 'of', 600);
 await shot('t0-start');
 
-// 1. a lamp tapped on the plan: pending, then on (the panel shows it too)
+// 1. a lamp pressed on the plan: pending, then on
 log('식탁 lamp tap:', await lamp('식탁 불'));
 await sleep(300);
-log('식탁 after 0.3s:', await status('식탁'));
+log('식탁 after 0.3s:', await status('식탁 불'));
 await shot('t1-pending');
 await sleep(3500);
-log('식탁 after 3.8s:', await status('식탁'), '| 거실 cell:', await cell('거실'));
+log('식탁 after 3.8s:', await status('식탁 불'), '| 거실 cell:', await cell('거실'));
 
-// 2. light that never takes: pending, then back and a notice
-log('주방 selected:', await room('주방'), await ev(`document.querySelector('.room h2').textContent`));
-await ev(`[...document.querySelectorAll('.row.light')].find(b => b.textContent.includes('베란다')).click()`);
+// 2. a light that never takes: pending, then back and a notice
+await lamp('베란다 불');
 await sleep(300);
-log('베란다 after 0.3s:', await status('베란다'));
+log('베란다 after 0.3s:', await status('베란다 불'));
 await sleep(3500);
-log('베란다 after 3.8s:', await status('베란다'), '| toast:', await toast());
+log('베란다 after 3.8s:', await status('베란다 불'), '| toast:', await toast());
 await shot('t2-fail');
 
 // 3. heater: two taps up, one command after the pause
@@ -70,25 +89,19 @@ await ev(`(() => { const h = [...document.querySelectorAll('.heater')][0]; const
 await sleep(200);
 log('거실 난방 target while tapping:', await ev(`document.querySelector('.heater .target').className + ' ' + document.querySelector('.heater .target').textContent`));
 await sleep(1200);
-log('거실 난방 after send:', await status('난방'));
+log('거실 난방 after send:', await status('바닥 난방'));
 await shot('t3-heater');
 await sleep(7500);
-log('거실 난방 settled:', await status('난방'), await ev(`document.querySelector('.heater .target').textContent`), '| cell:', await cell('거실'));
+log('거실 난방 settled:', await status('바닥 난방'), await ev(`document.querySelector('.heater .target').textContent`), '| cell:', await cell('거실'));
 
-// 3b. all lights in the room off with one press
-await ev(`document.querySelector('.alloff').click()`);
+// 3b. the kitchen opens its fan; 강 is sent and shown
+log('주방 selected:', await room('주방'), '| panel:', await ev(`document.querySelector('.room h2').textContent`));
+await ev(`[...document.querySelectorAll('.seg button')].find(b => b.textContent === '강').click()`);
 await sleep(300);
-log('all off after 0.3s:', await status('거실 불'), '/', await status('식탁 불'));
-await sleep(3500);
-log('all off after 3.8s:', await status('거실 불'), '/', await status('식탁 불'), '| cell:', await cell('거실'), '| button hidden:', await ev(`document.querySelector('.alloff').hidden`));
-log('dog in the dark room:', await dog());
-
-// 3c. the dog: a press wakes it for a moment and marks the feeder
-await ev(`document.querySelector('#plan .pet').click()`);
-await sleep(300);
-log('dog pressed:', await dog(), '| feeder row:', await ev(`document.querySelector('.row.feed').className`));
-await sleep(2000);
-log('dog after 2.3s:', await dog());
+log('fan after 0.3s:', await ev(`document.querySelector('.fan .s').textContent`));
+await sleep(7500);
+log('fan settled:', await ev(`[...document.querySelectorAll('.seg button')].find(b => b.getAttribute('aria-pressed') === 'true').textContent`), '| cell:', await cell('주방'));
+log('buttons with the kitchen open:', await sizes());
 
 // 4. feeder: a short press does nothing, a 1 s press feeds
 const press = (ms) => ev(`new Promise(r => { const f = document.querySelector('.feed'); f.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true})); setTimeout(() => { f.dispatchEvent(new PointerEvent('pointerup', {bubbles: true})); r(); }, ${ms}); })`);
@@ -99,7 +112,7 @@ await press(1150);
 await sleep(300);
 log('feeder after long press:', await status('밥'));
 await sleep(4500);
-log('feeder done:', await status('밥'), '| toast:', await toast(), '| dog:', await dog());
+log('feeder done:', await status('밥'), '| toast:', await toast());
 await shot('t4-feeder');
 
 // 5. wrong token
@@ -112,6 +125,7 @@ await ev(`localStorage.setItem('smartria.token', 'demo')`);
 // 6. phone and idle
 await size(390, 844, true);
 await go('/ui/?night=0&idle=0#t=demo');
+log('phone buttons:', await sizes());
 await shot('t6-phone');
 await size(1024, 600, false);
 await go('/ui/?night=0&idle=1#t=demo');

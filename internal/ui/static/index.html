@@ -18,14 +18,7 @@
 </header>
 <p class="banner" id="banner" role="alert" hidden></p>
 <main class="body">
-  <div class="left">
-    <section class="plan" id="plan" aria-label="집 평면"></section>
-    <ul class="legend" aria-label="평면 쓰는 법">
-      <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12M18 6L6 18"/></svg>전등을 누르면 켜고 꺼요</li>
-      <li><i class="room" aria-hidden="true"></i>방을 누르면 오른쪽에 자세히</li>
-      <li class="heat"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20c-1.6-2.4 1.6-4.6 0-7s1.6-4.6 0-7M12 20c-1.6-2.4 1.6-4.6 0-7s1.6-4.6 0-7M18 20c-1.6-2.4 1.6-4.6 0-7s1.6-4.6 0-7"/></svg>바닥 데우는 중</li>
-    </ul>
-  </div>
+  <section class="plan" id="plan" aria-label="집 평면. 전등을 누르면 켜고 꺼요. 방을 누르면 그 방 난방이 오른쪽에 나와요"></section>
   <aside class="panel">
     <section class="room" id="room" aria-live="polite"></section>
     <section class="always" id="always" aria-label="자주 쓰는 것"></section>
@@ -34,7 +27,6 @@
 <p class="toast" id="toast" role="status" hidden></p>
 <div class="idle" id="idle" hidden>
   <div class="idle-text">
-    <div class="idle-pet" id="idle-pet"></div>
     <b id="idle-time">--:--</b>
     <span id="idle-date"></span>
     <ul class="summary" id="idle-summary"></ul>

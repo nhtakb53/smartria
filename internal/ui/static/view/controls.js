@@ -1,7 +1,8 @@
 // @ts-check
-// The controls in the side panel: one row per light, the heating dial, the
-// ventilation speeds, the feeder (long press) and the PC. Each returns its
-// element and an update function called when its device changes.
+// The controls outside the plan: the heating dial and the ventilation speeds
+// in the side panel, and the big tiles under it for the things used from
+// anywhere in the flat (the feeder, the PC, a light no room claims). Each
+// returns its element and an update function called when its device changes.
 
 import { h, deg, holdToAct } from './dom.js';
 import { icon } from './icons.js';
@@ -73,12 +74,19 @@ function words(n, s) {
   return h('span', { class: 'txt' }, n, s);
 }
 
-/** A light, or any device that only turns on and off. @param {Store} store @param {string} id @returns {Control} */
-export function lightRow(store, id) {
+/** A tile: one big button with an icon, a name and what it is doing. @param {string} cls @param {string} ic */
+function tile(cls, ic) {
   const n = h('span', { class: 'n' });
   const s = h('span', { class: 's' });
-  const el = h('button', { class: 'row light', type: 'button', role: 'switch', onclick: () => flip(store, id) },
-    icon('lamp'), words(n, s), knob());
+  const el = h('button', { class: 'tile ' + cls, type: 'button' }, h('i', { class: 'fill', 'aria-hidden': 'true' }), icon(ic), words(n, s));
+  return { el, n, s };
+}
+
+/** A light no room claims, or any device that only turns on and off. @param {Store} store @param {string} id @returns {Control} */
+export function lightTile(store, id) {
+  const { el, n, s } = tile('light', 'lamp');
+  el.setAttribute('role', 'switch');
+  el.addEventListener('click', () => flip(store, id));
   return {
     el,
     update(d, p) {
@@ -90,7 +98,7 @@ export function lightRow(store, id) {
   };
 }
 
-/** Heating: a power row and a target dial that steps by 1°. @param {Store} store @param {string} id @returns {Control} */
+/** Heating: a power switch and a target dial that steps by 1°. @param {Store} store @param {string} id @returns {Control} */
 export function heaterBlock(store, id) {
   /** @type {number | undefined} */
   let draft;
@@ -173,13 +181,9 @@ export function fanBlock(store, id) {
   };
 }
 
-/** The feeder: a long press, then a minute's rest. @param {Store} store @param {string} id @returns {Control} */
-export function feederRow(store, id) {
-  const n = h('span', { class: 'n' });
-  const s = h('span', { class: 's' });
-  const act = h('span', { class: 'act' }, h('i', { class: 'fill', 'aria-hidden': 'true' }), h('b', {}, '밥 주기'));
-  const dog = !!store.home && !!store.home.pet;
-  const el = h('button', { class: 'row feed', type: 'button' }, icon(dog ? 'dog' : 'bowl'), words(n, s), act);
+/** The feeder: hold the tile for a second, then a minute's rest. @param {Store} store @param {string} id @returns {Control} */
+export function feederTile(store, id) {
+  const { el, n, s } = tile('feed', 'bowl');
   const cooling = () => Date.now() - (store.done.get(id) || 0) < FEED_COOLDOWN_MS;
   holdToAct(el, HOLD_MS, () => !!usable(store, id) && !cooling(), () => store.command(id, { on: true }));
   /** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -188,7 +192,7 @@ export function feederRow(store, id) {
   const update = (d, p) => {
     n.textContent = d ? d.name : id;
     const cool = cooling();
-    s.textContent = !d ? '없음' : !d.online ? '연결 안 됨' : p.busy ? '급식 중' : cool ? '방금 줬어요' : '길게 누르기';
+    s.textContent = !d ? '없음' : !d.online ? '연결 안 됨' : p.busy ? '급식 중' : cool ? '방금 줬어요' : '1초 누르면 밥';
     mark(el, d, p);
     el.classList.toggle('cool', cool);
     clearTimeout(wake);
@@ -198,34 +202,28 @@ export function feederRow(store, id) {
 }
 
 /** The PC can be woken but not shut down. @param {Store} store @param {string} id @returns {Control} */
-export function wakeRow(store, id) {
-  const n = h('span', { class: 'n' });
-  const s = h('span', { class: 's' });
-  const act = h('span', { class: 'act' }, h('b', {}, '켜기'));
-  const el = h('button', {
-    class: 'row wake',
-    type: 'button',
-    onclick: () => {
-      const d = usable(store, id);
-      if (d && !d.state.on) store.command(id, { on: true });
-    },
-  }, icon('monitor'), words(n, s), act);
+export function wakeTile(store, id) {
+  const { el, n, s } = tile('wake', 'monitor');
+  el.addEventListener('click', () => {
+    const d = usable(store, id);
+    if (d && !d.state.on) store.command(id, { on: true });
+  });
   return {
     el,
     update(d, p) {
       n.textContent = d ? d.name : id;
-      s.textContent = !d ? '없음' : !d.online ? '연결 안 됨' : p.busy ? '켜는 중' : d.state.on ? '켜져 있음' : '꺼져 있음';
+      s.textContent = !d ? '없음' : !d.online ? '연결 안 됨' : p.busy ? '켜는 중' : d.state.on ? '켜져 있음' : '눌러서 켜기';
       mark(el, d, p);
     },
   };
 }
 
-/** Picks the control for a device. @param {Store} store @param {string} id @returns {Control} */
+/** Picks the control for a device in the panel or the tiles. @param {Store} store @param {string} id @returns {Control} */
 export function controlFor(store, id) {
   const kind = store.devices.get(id)?.kind ?? kindOf(id);
-  if (id.startsWith('feeder')) return feederRow(store, id);
+  if (id.startsWith('feeder')) return feederTile(store, id);
   if (kind === 'heater') return heaterBlock(store, id);
   if (kind === 'fan') return fanBlock(store, id);
-  if (id === 'pc') return wakeRow(store, id);
-  return lightRow(store, id);
+  if (id === 'pc') return wakeTile(store, id);
+  return lightTile(store, id);
 }
