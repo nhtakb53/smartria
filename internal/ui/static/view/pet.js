@@ -24,31 +24,40 @@ const NS = 'http://www.w3.org/2000/svg';
 const EAT_MS = 60000; // as long as the feeder row says "방금 줬어요"
 const HAPPY_MS = 1800;
 
-// Facing left, lying down, floor at y 50. Back to front: tail, far foreleg,
-// body, near foreleg, head (pivots at the neck), bowl, then the marks.
+// Drawn after the dog in the family photos: cream coat with a tan back and
+// forehead, ginger upright ears, pink-brown nose, a plume tail. Facing left,
+// lying down, floor at y 52. Back to front: tail, far foreleg, body, hind
+// leg, near foreleg, neck, head (ears turn back in sleep), bowl, marks.
+// Sleeping and eating hide the neck and move the head: onto the paws, or
+// into the bowl.
 const ART = `
-<g class="tail"><path class="o" d="M81 37C87 34 90 28 88 22"/><path class="f" d="M81 37C87 34 90 28 88 22"/></g>
-<path class="coat2" d="M34 47H21a3.5 3.5 0 0 1 0-7H32"/>
-<path class="coat" d="M34 50C27 50 26 38 33 33C42 27 64 26 74 30C83 33 86 44 80 50Z"/>
-<path class="line" d="M63 50C61 43 66 38 72 39"/>
-<path class="coat" d="M38 50H16a3.5 3.5 0 0 1 0-7H31"/>
-<path class="line" d="M16.5 46.5v3"/>
+<g class="tail"><path class="coat" d="M82.5 41.5C90 40 96.5 33.5 95.8 24.5C95.4 19.2 92 16.6 88.2 18.2C90.6 22.2 90.4 27.6 86.6 31.6C84.8 33.6 82.8 35 80.8 36Z"/></g>
+<path class="far" d="M36 49.5H15a2.4 2.4 0 0 1 0-4.8H33"/>
+<path class="coat" d="M31 52C27.5 50 26.5 42 29.5 36.5C33 31 42 29.5 50 30C60 30.5 72 29.5 81 32C89 34.5 92 44 88.5 52Z"/>
+<path class="shade" d="M47 30.1C58 30.4 71 29.4 81 32C85.4 33.4 88.2 35.6 89.6 38.4C82 35.4 66 34.6 50 33.8C47 33.6 45.5 31.5 47 30.1Z"/>
+<path class="line" d="M70 52C67.5 45 70 38.5 79 38"/>
+<path class="coat" d="M73 52H61.5a2.3 2.3 0 0 1 0-4.6H68.5"/>
+<path class="coat" d="M38 52H11.5a2.6 2.6 0 0 1 0-5.2H28"/>
+<path class="line" d="M13.8 48.4v2.2"/>
+<g class="neck"><path class="fill" d="M29.4 37C26.6 33.6 25.4 29.4 25.8 25L38.6 18.5C41 23.5 44 27.8 49 30.6L44 40H32Z"/><path class="line" d="M29.4 37C26.6 33.6 25.4 29.4 25.8 25M38.6 18.5C41 23.5 44 27.8 49 30.6"/></g>
 <g class="head">
-<path class="coat" d="M22 19C25 14 34 13 38 17C42 21 41 30 36 33C33 35 27 35 24 34L18 34C14 34 12 31.5 12 29C12 26 14 24 17 24L20 24C21 24 21 21 22 19Z"/>
-<path class="coat2" d="M30 15.5C35 13.5 40 16 39.5 23C39 29 36 32 33.5 31C31 30 30.5 26 30.5 22C30.5 19 29.5 17 30 15.5Z"/>
-<ellipse class="ink" cx="13.2" cy="26.4" rx="2" ry="1.6"/>
-<circle class="ink open" cx="24.5" cy="22.5" r="1.5"/>
-<path class="line shut" d="M22.6 23q1.9 1.3 3.8 0"/>
-<path class="line" d="M14.5 31.2q2.5 1.3 5 0"/>
+<g class="ear-f"><path class="ear far-ear" d="M22.8 12.8C22.6 8.8 23.2 5 24.4 2.6C24.9 1.7 25.9 1.6 26.5 2.4C28 4.6 29.2 7.4 29.6 10Z"/></g>
+<g class="ear-n"><path class="ear" d="M28.6 11C29.6 7 31.4 3 33.4 0.8C34.2 0 35.2 0.2 35.6 1.2C37.2 4.6 38.4 9 38.4 13.2C35.4 11.6 31.8 10.8 28.6 11Z"/><path class="ear-in" d="M31.8 10.3C32.6 7.6 33.5 5.2 34.5 3.8C35.4 6.2 36 8.6 36.2 10.9C34.8 10.5 33.3 10.3 31.8 10.3Z"/></g>
+<path class="coat" d="M14 17C16.5 16.2 18.8 15.6 20.5 14.8C22 11.4 24.8 9.6 28.4 9.4C33 9.2 37 11 38.4 14.6C39.4 17.2 39.3 20.4 37.6 22.6C35.4 25.2 30.4 26 26 25.6L17.5 24.6C14.4 24.2 12 22.6 11.8 20.6C11.7 18.8 12.6 17.6 14 17Z"/>
+<path class="shade" d="M20.7 14.6C22.4 11.3 25.2 9.8 28.4 9.6C28.8 12.6 25.8 14.8 20.7 14.6Z"/>
+<g class="open"><path class="ink" d="M20.6 17.2C21.5 15.6 23.5 15.2 24.9 16.2C24 17.8 21.8 18.1 20.6 17.2Z"/><circle class="glint" cx="23.3" cy="16.3" r=".45"/></g>
+<path class="line shut" d="M20.5 16.9q2.1 1.5 4.3 0"/>
+<ellipse class="nose" cx="13.2" cy="18.6" rx="2" ry="1.6"/>
+<path class="line" d="M13.4 22C15.6 22.9 18.6 23 21 22.4"/>
 </g>
-<g class="bowl"><circle cx="8.5" cy="40.3" r="1.7"/><circle cx="12.5" cy="39.4" r="1.7"/><circle cx="16.5" cy="40.3" r="1.7"/><path class="dish" d="M3 41.5H23C23 46.5 19.5 50 13 50S3 46.5 3 41.5Z"/></g>
-<g class="zz"><text x="41" y="17">z</text><text x="47" y="10">z</text></g>
-<path class="heart" d="M47 13c-1.4-2.6-5.2-1.8-5.2.9 0 2.4 5.2 5.4 5.2 5.4s5.2-3 5.2-5.4c0-2.7-3.8-3.5-5.2-.9z"/>
+<g class="bowl"><circle cx="6.5" cy="42.3" r="1.7"/><circle cx="10.5" cy="41.4" r="1.7"/><circle cx="14.5" cy="42.3" r="1.7"/><path class="dish" d="M2 43.5H20C20 48.5 16.8 52 11 52S2 48.5 2 43.5Z"/></g>
+<g class="zz"><text x="44" y="24">z</text><text x="50" y="17">z</text></g>
+<path class="heart" d="M46 10c-1.4-2.6-5.2-1.8-5.2.9 0 2.4 5.2 5.4 5.2 5.4s5.2-3 5.2-5.4c0-2.7-3.8-3.5-5.2-.9z"/>
 `;
 
 function art() {
   const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 2 94 50');
+  svg.setAttribute('viewBox', '0 -5 102 58');
   svg.setAttribute('aria-hidden', 'true');
   svg.innerHTML = ART;
   return svg;
@@ -78,7 +87,7 @@ export function buildPet(store, pet, room, night, press) {
     ? h('button', { class: 'pet', type: 'button' }, art())
     : h('span', { class: 'pet', role: 'img' }, art());
   if (pet.coat) el.style.setProperty('--coat', pet.coat);
-  if (pet.ear) el.style.setProperty('--coat-2', pet.ear);
+  if (pet.ear) el.style.setProperty('--ear', pet.ear);
 
   let happyUntil = 0;
   /** @type {ReturnType<typeof setTimeout> | undefined} */
