@@ -28,7 +28,7 @@ function short(name) {
  * @param {Room[]} rooms
  * @param {{cols: number, rows: number} | undefined} grid  no grid: rooms flow in rows
  * @param {(id: string) => void} onSelect
- * @returns {{binders: Map<string, Updater[]>, select: (id: string) => void}}
+ * @returns {{binders: Map<string, Updater[]>, select: (id: string) => void, cell: (id: string) => HTMLElement | undefined}}
  */
 export function buildPlan(root, store, rooms, grid, onSelect) {
   /** @type {Map<string, Updater[]>} */
@@ -122,5 +122,7 @@ export function buildPlan(root, store, rooms, grid, onSelect) {
         pick.setAttribute('aria-pressed', String(rid === id));
       }
     },
+    /** a room's cell, for things that live in it (the dog) */
+    cell: (id) => cells.get(id)?.cell,
   };
 }

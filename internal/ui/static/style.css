@@ -205,6 +205,50 @@ ul { list-style: none; }
 .fx.busy .ic circle { stroke-dasharray: 3 2.4; }
 .fx.lost { opacity: .35; }
 
+/* ---- the dog ------------------------------------------------------------
+   Lies in its room, bottom right, above the light (z 2). Coat and ear colours
+   can come from home.json. Poses turn the head at the neck: down on the
+   paws to sleep, into the bowl to eat. */
+.pet {
+  --coat: oklch(0.87 0.045 78);
+  --coat-2: oklch(0.66 0.080 55);
+  --coat-ink: oklch(0.27 0.030 50);
+  display: block;
+  width: 96px;
+  aspect-ratio: 94 / 50;
+  padding: 0;
+}
+.pet svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pet .coat, .pet .coat2, .pet .dish { stroke: var(--coat-ink); stroke-width: 1.6; stroke-linejoin: round; }
+.pet .coat { fill: var(--coat); }
+.pet .coat2 { fill: var(--coat-2); }
+.pet .line { fill: none; stroke: var(--coat-ink); stroke-width: 1.4; stroke-linecap: round; }
+.pet .ink { fill: var(--coat-ink); }
+.pet .tail path { fill: none; stroke-linecap: round; }
+.pet .tail .o { stroke: var(--coat-ink); stroke-width: 6.2; }
+.pet .tail .f { stroke: var(--coat); stroke-width: 3; }
+.pet .bowl circle { fill: var(--coat-2); stroke: var(--coat-ink); stroke-width: 1; }
+.pet .dish { fill: var(--ink-2); }
+.pet .zz { fill: var(--ink-2); font-size: 9px; font-weight: 600; }
+.pet .zz text + text { font-size: 7px; }
+.pet .heart { fill: var(--heat); }
+.pet .head, .pet .tail, .pet .heart { transform-box: view-box; }
+.pet .head { transform-origin: 32px 33px; }
+.pet .tail { transform-origin: 81px 37px; }
+.pet .heart { transform-origin: 47px 16px; }
+.pet .shut, .pet .bowl, .pet .zz, .pet .heart { display: none; }
+.pet.sleep .head { transform: translateY(5px) rotate(-14deg); }
+.pet.sleep .tail { transform: rotate(78deg); }
+.pet.sleep .open { display: none; }
+.pet.sleep .shut, .pet.sleep .zz { display: inline; }
+.pet.eat .head { transform: rotate(-32deg); }
+.pet.eat .bowl { display: inline; }
+.pet.happy .heart { display: inline; }
+.pet.happy:not(.eat) .head { transform: rotate(5deg); }
+.cell .pet { position: absolute; right: var(--s3); bottom: var(--s2); z-index: 2; }
+.row.feed.nudge { background: var(--paper-3); }
+.row.feed.nudge > .ic { color: var(--on); }
+
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s5); font-size: var(--t-small); color: var(--muted); }
 .legend li { display: flex; align-items: center; gap: var(--s2); }
 .legend .ic { width: 18px; height: 18px; }
@@ -325,6 +369,15 @@ ul { list-style: none; }
   .fx.busy .ic, .row.busy .switch i { animation: wait 1s ease-in-out infinite alternate; }
   .feed.holding .act .fill { transition: transform 1s linear; }
   @keyframes wait { from { opacity: 1; } to { opacity: .35; } }
+  .pet .head, .pet .tail { transition: transform .5s ease-in-out; }
+  .row.feed { transition: background-color .3s ease-out; }
+  /* moving only while something happens: a meal (a minute) or a press */
+  .pet.eat .tail, .pet.happy .tail { animation: wag .26s ease-in-out infinite alternate; }
+  .pet.eat .head { animation: munch .45s ease-in-out infinite alternate; }
+  .pet.happy .heart { animation: love 1.8s ease-out forwards; }
+  @keyframes wag { from { transform: rotate(-14deg); } to { transform: rotate(16deg); } }
+  @keyframes munch { from { transform: rotate(-32deg); } to { transform: rotate(-27deg); } }
+  @keyframes love { from { transform: translateY(6px) scale(.4); opacity: 0; } 25% { transform: none; opacity: 1; } to { transform: translateY(-8px); opacity: 0; } }
 }
 
 /* ---- notices, idle, night, offline ------------------------------------- */
@@ -362,6 +415,9 @@ ul { list-style: none; }
 .plan.mini .t, .plan.mini .m, .plan.mini .fx .l { display: none; }
 .plan.mini .fx { min-width: 0; min-height: 0; padding: 2px; }
 .plan.mini .fx .bulb, .plan.mini .fx .ic { width: 16px; height: 16px; }
+.plan.mini .pet { width: 40px; right: 2px; bottom: 2px; }
+/* on the idle screen the dog lies on top of the clock */
+.idle-pet .pet { width: 150px; margin: 0 0 -22px 150px; }
 
 body.offline .body { opacity: .5; pointer-events: none; }
 
@@ -385,6 +441,8 @@ body.night .idle-text, body.night .plan.mini { filter: brightness(.5); }
   .fx { min-width: 40px; min-height: 40px; padding: 2px; }
   .fx .l { display: none; }
   .fx .bulb, .fx .ic { width: 22px; height: 22px; }
+  .cell .pet { width: 56px; right: 2px; bottom: 2px; }
+  .idle-pet .pet { width: 110px; margin-left: 100px; }
   .toast { right: var(--s4); max-width: none; }
   .idle { padding: var(--s5); flex-direction: column; align-items: flex-start; justify-content: flex-end; }
   .plan.mini { width: 100%; }

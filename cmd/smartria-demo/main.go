@@ -6,7 +6,8 @@
 //	open http://127.0.0.1:8731/ui/#t=demo
 //
 // It listens on localhost only. Nothing here is real: the names and rooms are
-// placeholders, not this home's.
+// placeholders, not this home's. The dog is called by -pet (default "강아지");
+// the real name stays in the home's own home.json, out of this repository.
 package main
 
 import (
@@ -42,9 +43,11 @@ var home = map[string]any{
 	},
 	"favorites": []string{"feeder-5", "pc"},
 	"night":     map[string]string{"from": "22:00", "to": "07:00"},
+	// the dog lies in its room on the plan and eats when its feeder runs
+	"pet": map[string]any{"name": "강아지", "room": "living", "feeder": "feeder-5"},
 }
 
-func devices() []device.Device {
+func devices(pet string) []device.Device {
 	heater := func(id, name string, on bool, cur, target float64) device.Device {
 		return device.Device{ID: id, Kind: device.KindHeater, Name: name, Online: true, State: device.State{
 			On: on, Current: device.F(cur), Target: device.F(target), Min: device.F(5), Max: device.F(40)}}
@@ -67,7 +70,7 @@ func devices() []device.Device {
 		heater("heater-04", "서재 난방", false, 20, 21),
 		{ID: "fan-01", Kind: device.KindFan, Name: "주방 환기", Online: true, State: device.State{On: true, Speed: device.SpeedLow}},
 		{ID: "pc", Kind: device.KindSwitch, Name: "컴퓨터", Online: true},
-		{ID: "feeder-5", Kind: device.KindSwitch, Name: "밥 5번", Online: true},
+		{ID: "feeder-5", Kind: device.KindSwitch, Name: pet + " 밥", Online: true},
 	}
 }
 
@@ -130,7 +133,9 @@ func (f *fake) Command(id string, c device.Command) error {
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8731", "listen address (keep it on localhost)")
 	failIDs := flag.String("fail", "light-08", "comma-separated device ids whose commands never take")
+	pet := flag.String("pet", "강아지", "the dog's name on the screen")
 	flag.Parse()
+	home["pet"].(map[string]any)["name"] = *pet
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 
 	hub := device.NewHub()
@@ -140,7 +145,7 @@ func main() {
 			f.fail[id] = true
 		}
 	}
-	hub.PutAll(devices(), f)
+	hub.PutAll(devices(*pet), f)
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /ui/", ui.Handler())
