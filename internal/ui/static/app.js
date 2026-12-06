@@ -55,13 +55,15 @@ let markSelected = () => {};
 
 /**
  * Rooms from home.json, and the devices shown under the panel: the favourites
- * plus whatever home.json leaves out of every room. Without home.json, one
- * room per kind of device.
+ * plus whatever home.json leaves out of every room. Devices listed in
+ * home.json "hidden" are not shown at all. Without home.json, one room per
+ * kind of device.
  */
 function rooms() {
   const home = store.home;
-  const ids = [...store.devices.keys()];
-  const favs = home ? home.favorites : ids.filter((id) => isFeeder({ id }) || id === 'pc');
+  const hidden = new Set((home && home.hidden) || []);
+  const ids = [...store.devices.keys()].filter((id) => !hidden.has(id));
+  const favs = home ? home.favorites.filter((id) => !hidden.has(id)) : ids.filter((id) => isFeeder({ id }) || id === 'pc');
   const fav = new Set(favs);
   if (!home || !home.rooms.length) {
     /** @type {[string, string][]} */
