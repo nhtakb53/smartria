@@ -1,5 +1,5 @@
-// Package web serves the local smartria API used by the Matter bridge and,
-// later, the Nest Hub screen.
+// Package web serves the local smartria API used by the Matter bridge and the
+// dashboard screens (Nest Hub, phone and PC browsers).
 package web
 
 import (
@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -18,12 +19,20 @@ import (
 type Server struct {
 	Hub   *device.Hub
 	Token string
-	Log   *slog.Logger
+	// Screens are further tokens, one per screen (the Nest Hub, a phone), so a
+	// screen's token can be replaced without touching the bridge's.
+	Screens []string
+	// Home returns home.json for /api/home: rooms, favourites, night hours.
+	// When it is nil or the file does not exist the answer is 404 and the
+	// screen groups devices by kind instead.
+	Home func() ([]byte, error)
+	Log  *slog.Logger
 }
 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprintln(w, "ok") })
+	mux.HandleFunc("GET /api/home", s.auth(s.home))
 	mux.HandleFunc("GET /api/devices", s.auth(s.devices))
 	mux.HandleFunc("POST /api/devices/{id}/command", s.auth(s.command))
 	mux.HandleFunc("GET /api/events", s.auth(s.events))
@@ -33,12 +42,57 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) auth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		got, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if s.Token == "" || subtle.ConstantTimeCompare([]byte(got), []byte(s.Token)) != 1 {
+		ok := false
+		for _, t := range append([]string{s.Token}, s.Screens...) {
+			// check every token, so the time taken does not tell which one is close
+			if t != "" && subtle.ConstantTimeCompare([]byte(got), []byte(t)) == 1 {
+				ok = true
+			}
+		}
+		if !ok {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 			return
 		}
 		next(w, r)
 	}
+}
+
+// home serves home.json as it is on disk, read on every request so an edit
+// shows on the next screen load without a restart.
+func (s *Server) home(w http.ResponseWriter, _ *http.Request) {
+	if s.Home == nil {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "no home.json"})
+		return
+	}
+	b, err := s.Home()
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "no home.json"})
+		return
+	case err != nil:
+		s.Log.Warn("home.json 읽기 실패", "err", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "cannot read home.json"})
+		return
+	case !json.Valid(b):
+		s.Log.Warn("home.json이 올바른 JSON이 아니다")
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "home.json is not valid JSON"})
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_, _ = w.Write(b)
+}
+
+// agent shortens a User-Agent to what tells screens apart in the log.
+func agent(ua string) string {
+	switch {
+	case strings.Contains(ua, "CrKey"):
+		return "cast" // Nest Hub
+	case strings.Contains(ua, "Mobile"):
+		return "phone"
+	case ua == "" || strings.HasPrefix(ua, "node"):
+		return "bridge"
+	}
+	return "browser"
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
@@ -86,6 +140,12 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	}
 	ch, cancel := s.Hub.Subscribe()
 	defer cancel()
+	// one line per stream, to see how long a screen stays connected (Nest Hub, D3)
+	start := time.Now()
+	s.Log.Info("이벤트 연결", "from", r.RemoteAddr, "ua", agent(r.UserAgent()))
+	defer func() {
+		s.Log.Info("이벤트 끊김", "from", r.RemoteAddr, "after", time.Since(start).Round(time.Second))
+	}()
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")

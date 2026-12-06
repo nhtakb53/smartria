@@ -1,12 +1,14 @@
 // @ts-check
 // The floor plan. Each room sits where home.json puts it ("at": column, row,
 // width, height on the plan grid) and the walls are the gaps between rooms.
-// A lit lamp throws a pool of light on its room's floor; a room whose floor
-// heating is still below its target warms from the floor up. Pressing a lamp turns it on or off; pressing anywhere
-// else in a room opens that room in the panel.
+// Every light is a big button on its room's floor: press it to switch it. A
+// room with heating or ventilation is itself a button that opens those in
+// the panel. A lit room's floor is lit; a room whose floor heating is still
+// below its target warms from the floor up.
 
 import { h, deg } from './dom.js';
 import { kindOf, flip } from './controls.js';
+import { panelDevices } from './panel.js';
 import { icon } from './icons.js';
 
 /**
@@ -28,7 +30,7 @@ function short(name) {
  * @param {Room[]} rooms
  * @param {{cols: number, rows: number} | undefined} grid  no grid: rooms flow in rows
  * @param {(id: string) => void} onSelect
- * @returns {{binders: Map<string, Updater[]>, select: (id: string) => void, cell: (id: string) => HTMLElement | undefined}}
+ * @returns {{binders: Map<string, Updater[]>, select: (id: string) => void}}
  */
 export function buildPlan(root, store, rooms, grid, onSelect) {
   /** @type {Map<string, Updater[]>} */
@@ -56,26 +58,22 @@ export function buildPlan(root, store, rooms, grid, onSelect) {
     const lights = room.devices.filter((id) => (store.devices.get(id)?.kind ?? kindOf(id)) === 'light');
     const lamps = lights.map((id) => {
       const label = h('span', { class: 'l' });
-      const btn = h('button', {
-        class: 'fx',
-        type: 'button',
-        role: 'switch',
-        onclick: () => {
-          flip(store, id);
-          onSelect(room.id); // the panel shows the light's progress
-        },
-      }, h('span', { class: 'bulb' }, icon('lamp')), label);
+      const btn = h('button', { class: 'fx', type: 'button', role: 'switch', onclick: () => flip(store, id) }, icon('lamp'), label);
       return { id, btn, label };
     });
     const temp = h('span', { class: 't' });
+    const big = h('b', { class: 'big' });
     const meta = h('span', { class: 'm' });
-    const pick = h('button', { class: 'pick', type: 'button', 'aria-pressed': 'false', 'aria-label': room.name + ' 자세히', onclick: () => onSelect(room.id) });
-    const cell = h('div', { class: 'cell', style },
+    const selectable = panelDevices(store, room).length > 0;
+    const pick = selectable
+      ? h('button', { class: 'pick', type: 'button', 'aria-pressed': 'false', 'aria-label': room.name + ' 난방·환기', onclick: () => onSelect(room.id) })
+      : null;
+    const cell = h('div', { class: 'cell' + (lamps.length ? '' : ' nolamp') + (selectable ? '' : ' fixed'), style },
       pick,
       h('span', { class: 'top' }, h('span', { class: 'n' }, room.name), temp),
-      h('span', { class: 'fxs' }, ...lamps.map((l) => l.btn)),
+      lamps.length ? h('span', { class: 'fxs', style: `--n:${lamps.length}` }, ...lamps.map((l) => l.btn)) : big,
       meta);
-    cells.set(room.id, { cell, pick });
+    if (pick) cells.set(room.id, { cell, pick });
 
     const update = () => {
       const ds = room.devices.map((id) => store.devices.get(id));
@@ -94,18 +92,23 @@ export function buildPlan(root, store, rooms, grid, onSelect) {
       }
       const heater = ds.find((d) => d && d.kind === 'heater');
       const fan = ds.find((d) => d && d.kind === 'fan');
-      temp.textContent = heater && heater.state.current !== undefined ? deg(heater.state.current) : '';
+      const cur = heater && heater.state.current !== undefined ? deg(heater.state.current) : '';
+      // without lamps the room's temperature (or its fan) fills the floor; with them it sits in the corner
+      temp.textContent = lamps.length ? cur : '';
+      big.textContent = cur || (fan ? '환기 ' + (fan.state.on ? SPEED[fan.state.speed || ''] || '켜짐' : '꺼짐') : '');
+      big.classList.toggle('word', !cur);
       /** @type {HTMLElement[]} */
       const tags = [];
       if (heater && heater.state.on) tags.push(h('span', { class: 'tag heat' }, icon('heat'), '난방 ' + deg(heater.state.target)));
-      if (fan && fan.state.on) tags.push(h('span', { class: 'tag air' }, icon('fan'), '환기 ' + (SPEED[fan.state.speed || ''] || '')));
+      // a room with only a fan already says so in the middle
+      if (fan && fan.state.on && (lamps.length || heater)) tags.push(h('span', { class: 'tag air' }, icon('fan'), '환기 ' + (SPEED[fan.state.speed || ''] || '')));
       meta.replaceChildren(...tags);
       cell.classList.toggle('lit', lit > 0);
       const on = !!heater && heater.state.on;
       cell.classList.toggle('heat', on);
-      const cur = heater && heater.state.current;
+      const now = heater && heater.state.current;
       const want = heater && heater.state.target;
-      cell.classList.toggle('warming', on && (cur === undefined || want === undefined || cur < want));
+      cell.classList.toggle('warming', on && (now === undefined || want === undefined || now < want));
       cell.classList.toggle('busy', room.devices.some((id) => store.progress(id).busy));
       cell.classList.toggle('lost', ds.some((d) => d && !d.online));
     };
@@ -122,7 +125,5 @@ export function buildPlan(root, store, rooms, grid, onSelect) {
         pick.setAttribute('aria-pressed', String(rid === id));
       }
     },
-    /** a room's cell, for things that live in it (the dog) */
-    cell: (id) => cells.get(id)?.cell,
   };
 }

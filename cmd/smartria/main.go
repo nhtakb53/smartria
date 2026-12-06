@@ -23,6 +23,7 @@ import (
 	"github.com/nhtakb53/smartria/internal/feeder"
 	"github.com/nhtakb53/smartria/internal/shome"
 	"github.com/nhtakb53/smartria/internal/tuya"
+	"github.com/nhtakb53/smartria/internal/ui"
 	"github.com/nhtakb53/smartria/internal/web"
 	"github.com/nhtakb53/smartria/internal/wol"
 )
@@ -56,6 +57,17 @@ func readEnv(path string) (map[string]string, error) {
 		}
 	}
 	return m, nil
+}
+
+// splitList reads a comma-separated setting, dropping empty items.
+func splitList(s string) []string {
+	var out []string
+	for _, a := range strings.Split(s, ",") {
+		if a = strings.TrimSpace(a); a != "" {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 func run(envPath, cfgDir string, log *slog.Logger) error {
@@ -112,13 +124,7 @@ func run(envPath, cfgDir string, log *slog.Logger) error {
 		if name == "" {
 			name = "컴퓨터"
 		}
-		var bcast []string
-		for _, a := range strings.Split(env["PC_WOL_BROADCAST"], ",") {
-			if a = strings.TrimSpace(a); a != "" {
-				bcast = append(bcast, a)
-			}
-		}
-		pc := &wol.Switch{ID: "pc", Name: name, MAC: hw, Probe: env["PC_PROBE"], Broadcast: bcast, Hub: hub, Log: log.With("src", "wol")}
+		pc := &wol.Switch{ID: "pc", Name: name, MAC: hw, Probe: env["PC_PROBE"], Broadcast: splitList(env["PC_WOL_BROADCAST"]), Hub: hub, Log: log.With("src", "wol")}
 		hub.Expect(pc.Source())
 		go pc.Run(ctx)
 	}
@@ -156,9 +162,23 @@ func run(envPath, cfgDir string, log *slog.Logger) error {
 		go fd.Run(ctx)
 	}
 
+	// 화면(Nest Hub, 폰)은 /ui/로 열고, 화면마다 SCREEN_TOKENS의 토큰 하나를 주소 끝 #t=…로 넘긴다.
+	// home.json(방, 즐겨찾기, 밤 시간)은 요청마다 다시 읽어서 고친 것이 재시작 없이 보인다.
+	homePath := filepath.Join(cfgDir, "home.json")
+	api := &web.Server{
+		Hub:     hub,
+		Token:   env["SMARTRIA_TOKEN"],
+		Screens: splitList(env["SCREEN_TOKENS"]),
+		Home:    func() ([]byte, error) { return os.ReadFile(homePath) },
+		Log:     log.With("src", "web"),
+	}
+	mux := http.NewServeMux()
+	mux.Handle("GET /ui/", ui.Handler())
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, "/ui/", http.StatusFound) })
+	mux.Handle("/", api.Handler())
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           (&web.Server{Hub: hub, Token: env["SMARTRIA_TOKEN"], Log: log.With("src", "web")}).Handler(),
+		Handler:           mux,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	go func() {
