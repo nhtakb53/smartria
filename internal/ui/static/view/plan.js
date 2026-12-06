@@ -95,7 +95,9 @@ export function buildPlan(root, store, rooms, grid, onSelect) {
       const cur = heater && heater.state.current !== undefined ? deg(heater.state.current) : '';
       // without lamps the room's temperature (or its fan) fills the floor; with them it sits in the corner
       temp.textContent = lamps.length ? cur : '';
-      big.textContent = cur || (fan ? '환기 ' + (fan.state.on ? SPEED[fan.state.speed || ''] || '켜짐' : '꺼짐') : '');
+      if (cur) big.textContent = cur;
+      else if (fan) big.replaceChildren(icon('fan'), h('span', {}, fan.state.on ? SPEED[fan.state.speed || ''] || '켜짐' : '꺼짐'));
+      else big.textContent = '';
       big.classList.toggle('word', !cur);
       /** @type {HTMLElement[]} */
       const tags = [];

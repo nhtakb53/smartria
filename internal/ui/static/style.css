@@ -167,7 +167,8 @@ ul { list-style: none; }
 .cell .n { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cell .t { color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .cell .big { align-items: center; justify-content: center; font-size: var(--t-big); font-weight: 400; font-variant-numeric: tabular-nums; }
-.cell .big.word { font-size: var(--t-head); color: var(--ink-2); }
+.cell .big.word { flex-direction: column; font-size: var(--t-head); color: var(--ink-2); white-space: nowrap; }
+.cell .big.word .ic { width: 36px; height: 36px; }
 .cell .m { flex-wrap: wrap; column-gap: var(--s3); font-size: var(--t-small); }
 .tag { display: inline-flex; align-items: center; gap: var(--s1); font-variant-numeric: tabular-nums; }
 .tag .ic { width: 18px; height: 18px; stroke-width: 1.8; }
@@ -266,6 +267,7 @@ ul { list-style: none; }
 .set span { font-size: var(--t-small); color: var(--muted); }
 .target { font-size: 56px; font-weight: 400; line-height: 1.05; font-variant-numeric: tabular-nums; color: var(--muted); }
 .heater.on .target { color: var(--ink); }
+.target.off { font-size: 32px; line-height: 1.75; }
 .target.draft { color: var(--heat); text-decoration: underline dashed 2px; text-underline-offset: 8px; }
 
 /* ventilation: off and three speeds */

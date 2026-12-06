@@ -38,6 +38,8 @@ func main() {
 		err = cmdRun(args)
 	case "stop":
 		err = cmdStop(args)
+	case "cast":
+		err = cmdCast(args)
 	case "serve":
 		err = cmdServe(args)
 	default:
@@ -59,6 +61,8 @@ func usage() {
   hubcheck run    [-hub 이름|IP] [-mode funke] [-minutes 12] [-port 8765]
                                  테스트 페이지를 띄우고 결과를 기록
   hubcheck stop   [-hub 이름|IP] [-force]  DashCast 종료(기본 화면으로)
+  hubcheck cast   [-hub 이름|IP] -url 주소|- [-keep]
+                                 주소(대시보드)를 DashCast로 띄움. -keep: 기본 화면으로 돌아가면 다시
   hubcheck serve  [-port 8765]   테스트 페이지 서버만 실행(브라우저로 미리 보기)
 `)
 }

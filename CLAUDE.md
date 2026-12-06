@@ -5,6 +5,7 @@ smartria(스마트리아)는 아파트 월패드 기기를 Google Nest Hub 음�
 ## 지금 상태 (2026-12-02)
 
 - **음성 1단계 동작 중.** 2026-12-02 Google Home에 브리지를 등록했고, 앱과 음성으로 조명 제어를 확인했다. Jetson(집 LAN 172.30.1.33)에서 smartria Go 서버(systemd `smartria`), Matter 브리지(Docker `smartria-matter-bridge`, `~/smartria/matter-bridge`), `smartria-neighbor`(systemd)가 부팅 때 자동으로 켜진다. 남은 일(기기 이름과 방 정리, 음성 시험)은 `docs/home-setup.md`.
+- **대시보드 화면(2026-12-06).** Jetson 서버가 `http://172.30.1.33:8730/ui/`로 화면을 내주고(집 LAN, API는 토큰), Nest Hub에는 `hubcheck cast -keep`(Jetson nohup, 재부팅하면 꺼짐)으로 띄워 둔다. 방 배치는 Jetson `~/.config/smartria/home.json`, 화면 토큰은 env의 `SCREEN_TOKENS`. 조명1~8의 방은 아직 모른다. 설계와 남은 일은 `docs/dashboard.md`.
 - 집 KT 공유기가 IPv6 멀티캐스트를 막아서 `smartria-neighbor`로 Nest Hub와의 IPv6를 이어 준다(`docs/research/08-home-network.md`).
 - 설계: `docs/design.md`(음성 1단계는 6.6절). 조사와 실측: `docs/research/01~07`.
 - sHome 읽기·제어 실측 완료(`docs/research/06-shome.md`). 조명 번호와 방 짝 맞추기, 에너지 종류 확인은 나중에.
