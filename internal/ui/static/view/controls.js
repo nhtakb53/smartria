@@ -136,8 +136,11 @@ export function heaterBlock(store, id) {
     s.textContent = word(d, p, '켜짐', '꺼짐');
     power.setAttribute('aria-checked', String(on));
     const shown = draft ?? (p.want && p.want.target !== undefined ? p.want.target : d && d.state.target);
-    target.textContent = deg(shown);
-    target.classList.toggle('draft', draft !== undefined || (!!p.want && p.want.target !== undefined));
+    const changing = draft !== undefined || (!!p.want && p.want.target !== undefined);
+    // the wallpad reports 5° for a heater that is off; that is not a setting anyone chose
+    target.textContent = on || changing ? deg(shown) : '꺼짐';
+    target.classList.toggle('off', !on && !changing);
+    target.classList.toggle('draft', changing);
     mark(el, d, p);
     mark(power, d, p);
     minus.toggleAttribute('disabled', !on);

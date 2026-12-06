@@ -56,6 +56,19 @@ hubcheck run                  # 4. 기본 시험(mode funke). 최대 12분, 페�
 
 **소리:** 자동 시험이 짧은 삐 소리와 "스마트리아 점검"이라는 음성을 작게 낸다. 집에 사람이 있어 놀랄 것 같으면 `-sound=false`를 붙인다. 그러면 자동 소리 시험은 건너뛴다.
 
+## 대시보드 띄우기(cast)
+
+smartria 대시보드를 Hub에 띄운다. 주소 끝 `#t=…`에 화면 토큰이 들어가므로 `-url -`로 표준 입력에서 읽게 하면 명령 줄(다른 프로세스가 볼 수 있음)에 토큰이 남지 않는다.
+
+```sh
+# Jetson에서. 첫 번째 화면 토큰으로 띄우고, Hub가 기본 화면으로 돌아가면 다시 띄운다
+T=$(grep ^SCREEN_TOKENS= ~/.config/smartria/smartria.env | cut -d= -f2 | cut -d, -f1)
+echo "http://172.30.1.33:8730/ui/#t=$T" | setsid nohup ~/smartria/bin/hubcheck cast -hub 172.30.1.89 -url - -keep >> ~/smartria/cast.log 2>&1 &
+```
+
+- `-keep`은 30초마다 Hub 상태를 본다. 기본 화면(Backdrop)일 때만 다시 띄우고, 음악이나 타이머 같은 다른 앱은 건드리지 않는다.
+- 끄기: `pkill -x hubcheck`, 그다음 `hubcheck stop -hub 172.30.1.89`. `pkill -f "hubcheck cast"`는 그 명령을 담은 ssh 셸까지 잡으니 쓰지 않는다.
+
 ## 모드
 
 | 모드 | 페이지 설정 | 근거 |
