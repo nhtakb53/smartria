@@ -14,7 +14,7 @@ smartria(스마트리아)는 아파트 월패드 기기를 Google Nest Hub 음�
 
 - 서버는 Go. Python은 쓰지 않는다. Matter만 Node 사이드카(Docker).
 - Hub 화면은 Cast Web Receiver(가벼운 HTML/CSS/JS). 화면은 1024x600 기준.
-- 기기 연동 우선순위: sHome 월패드(클라우드 API, 조명·난방·환기·에너지만) → LG ThinQ → Google Home의 Matter 기기 → SmartThings(유료 결정 필요).
+- 기기 연동 우선순위: sHome 월패드(클라우드 API, 조명·난방·환기·에너지만) → LG ThinQ → Google Home의 Matter 기기 → SmartThings(2026-12-09 사용자 결정: 유료 플랜(월 $4.99)까지 내며 하지 않는다. 집 세탁기·건조기는 삼성 SmartThings에 있다).
 - 음성: 1단계는 sHome 기기를 Matter 브리지로 Google Home에 노출("OK Google, 거실 불 켜 줘"), 2단계는 Jetson 마이크와 전용 호출어.
 - 호출어에 집 강아지 이름을 쓰지 않는다. 집에서 강아지를 자주 부른다.
 - 응답 목소리는 AI 생성 목소리. 실제 사람 목소리는 복제하지 않는다.
