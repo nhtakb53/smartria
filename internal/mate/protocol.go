@@ -97,7 +97,7 @@ func (s Status) Bytes() []byte { return append([]byte(nil), s.raw[:]...) }
 func Power(s Status, on bool) []byte {
 	b := blank()
 	b[1] = 0x80
-	b[2] = ModeOff // the app's "POWER_OFF" mode carries both
+	b[2] = ModeOff          // the app's "POWER_OFF" mode carries both
 	bits := s.raw[3] & 0x04 // keep the lock
 	if on {
 		bits |= 0x02
