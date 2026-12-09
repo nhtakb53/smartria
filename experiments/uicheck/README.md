@@ -4,7 +4,7 @@
 
 | 파일 | 확인하는 것 |
 |---|---|
-| `ui.mjs` | 세 줄 방 배치와 연결 전 자리, 조명 켜기(버튼 글자 "켜는 중" → 켜짐), 방 전체 버튼("모두 끄기" → 끄는 중 → "모두 켜기"), 바뀌지 않는 기기(되돌림과 알림), 난방 표시, 환기 2단·끔과 타이머(같은 시간 다시 누르면 없앰, 꺼진 환기에 타이머면 2단으로 켬), 급식 한 번 누르기와 1분 잠금, 틀린 토큰, 폰(390x844)·세로 태블릿(800x1280)·PC(2560x1300), 밤 |
+| `ui.mjs` | 세 줄 방 배치, 조명 켜기(버튼 글자 "켜는 중" → 켜짐), 바뀌지 않는 기기(되돌림과 알림), 난방 표시, 환기 2단·끔과 타이머(같은 시간 다시 누르면 없앰, 꺼진 환기에 타이머면 2단으로 켬), 급식 한 번 누르기와 1분 잠금, 틀린 토큰, 폰(390x844)·세로 태블릿(800x1280)·PC(2560x1300), 밤, 대기화면(사진 밀기, 눌러서 돌아오기, 아래 버튼은 안 눌림) |
 | `offline.mjs` | 틀린 토큰 배너, 서버를 끄면 배너와 버튼 잠금, 다시 켜면 저절로 붙는지 |
 
 ## 돌리기(집 PC, Git Bash)
@@ -12,7 +12,7 @@
 ```sh
 OUT=/tmp/uicheck; mkdir -p $OUT
 go build -o $OUT/smartria-demo.exe ./cmd/smartria-demo
-$OUT/smartria-demo.exe &        # 127.0.0.1:8731, 기기 light-08은 명령이 늘 실패하게 해 둠. 그림을 보려면 -art 폴더
+$OUT/smartria-demo.exe &        # 127.0.0.1:8731, 기기 light-08은 명령이 늘 실패하게 해 둠. 그림은 -art 폴더, 대기화면 사진은 -photos 폴더
 "/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless=new --disable-gpu \
   --remote-debugging-port=9333 --remote-allow-origins=* --user-data-dir="$OUT/edge" about:blank &
 node experiments/uicheck/ui.mjs 9333 http://127.0.0.1:8731 $OUT

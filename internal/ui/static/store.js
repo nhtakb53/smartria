@@ -11,8 +11,7 @@ import { openStream } from './sse.js';
  * @typedef {{until: string, minutes: number}} Timer  an off timer the server keeps (the wallpad has none for the fan)
  * @typedef {{id: string, kind: string, name: string, online: boolean, pending: boolean, state: State, changed?: Change, timer?: Timer}} Device
  * @typedef {{on?: boolean, target?: number, speed?: string}} Command
- * @typedef {{kind: string, name?: string}} Planned  a device the home has that smartria does not reach yet (kind: light, ac, purifier, camera, washer, dryer …)
- * @typedef {{id: string, name: string, devices: string[], planned?: Planned[]}} Room
+ * @typedef {{id: string, name: string, devices: string[]}} Room
  * @typedef {{rooms: Room[], favorites: string[], hidden?: string[], labels?: Record<string, string>, night?: {from: string, to: string}}} Home  hidden: device ids never drawn; labels: words on a device's button in place of its name
  * @typedef {{cmd: Command, at: number, seenPending: boolean}} Want
  */

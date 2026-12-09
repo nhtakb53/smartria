@@ -38,7 +38,11 @@ type Server struct {
 	// public repo and out of the open /ui/ files. Nil: none, the screen draws
 	// plain icons.
 	Art fs.FS
-	Log *slog.Logger
+	// Photos holds the idle screen's photos (1024x600), listed at /api/photos
+	// and served by token at /api/photos/{name}. Nil: the idle screen shows
+	// the clock alone.
+	Photos fs.FS
+	Log    *slog.Logger
 }
 
 func (s *Server) Handler() http.Handler {
@@ -50,6 +54,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/devices/{id}/timer", s.auth(s.timer))
 	mux.HandleFunc("GET /api/events", s.auth(s.events))
 	mux.HandleFunc("GET /api/art/{name}", s.auth(s.art))
+	mux.HandleFunc("GET /api/photos", s.auth(s.photos))
+	mux.HandleFunc("GET /api/photos/{name}", s.auth(s.photo))
 	return mux
 }
 
@@ -188,12 +194,35 @@ var artName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*\.(webp|png|jpg)$`)
 
 // art serves one picture from Art.
 func (s *Server) art(w http.ResponseWriter, r *http.Request) {
-	name := r.PathValue("name")
-	if s.Art == nil || !artName.MatchString(name) {
+	servePicture(w, r, s.Art, r.PathValue("name"))
+}
+
+// photos lists the idle screen's photos by name.
+func (s *Server) photos(w http.ResponseWriter, _ *http.Request) {
+	names := []string{}
+	if s.Photos != nil {
+		es, _ := fs.ReadDir(s.Photos, ".")
+		for _, e := range es {
+			if !e.IsDir() && artName.MatchString(e.Name()) {
+				names = append(names, e.Name())
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"photos": names})
+}
+
+// photo serves one photo from Photos.
+func (s *Server) photo(w http.ResponseWriter, r *http.Request) {
+	servePicture(w, r, s.Photos, r.PathValue("name"))
+}
+
+// servePicture sends one picture file from fsys, if the name is a plain picture name.
+func servePicture(w http.ResponseWriter, r *http.Request, fsys fs.FS, name string) {
+	if fsys == nil || !artName.MatchString(name) {
 		http.NotFound(w, r)
 		return
 	}
-	b, err := fs.ReadFile(s.Art, name)
+	b, err := fs.ReadFile(fsys, name)
 	if err != nil {
 		http.NotFound(w, r)
 		return

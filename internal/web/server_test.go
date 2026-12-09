@@ -206,3 +206,33 @@ func TestArt(t *testing.T) {
 		}
 	}
 }
+
+func TestPhotos(t *testing.T) {
+	photos := fstest.MapFS{"p001.webp": {Data: []byte("RIFF")}, "p002.webp": {Data: []byte("RIFF")}, "notes.txt": {Data: []byte("x")}}
+	srv := httptest.NewServer((&Server{Hub: device.NewHub(), Token: "t", Photos: photos, Log: quiet()}).Handler())
+	defer srv.Close()
+	var body struct {
+		Photos []string `json:"photos"`
+	}
+	if err := json.NewDecoder(get(t, srv.URL+"/api/photos", "t").Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(body.Photos, ",") != "p001.webp,p002.webp" {
+		t.Fatalf("list: %v", body.Photos)
+	}
+	if res := get(t, srv.URL+"/api/photos/p002.webp", "t"); res.StatusCode != 200 {
+		t.Fatalf("photo: HTTP %d", res.StatusCode)
+	}
+	if res := get(t, srv.URL+"/api/photos/p002.webp", ""); res.StatusCode != 401 {
+		t.Fatalf("photo without a token: HTTP %d", res.StatusCode)
+	}
+	if res := get(t, srv.URL+"/api/photos/notes.txt", "t"); res.StatusCode != 404 {
+		t.Fatalf("not a picture: HTTP %d", res.StatusCode)
+	}
+	// no folder: an empty list, not an error
+	empty := httptest.NewServer((&Server{Hub: device.NewHub(), Token: "t", Log: quiet()}).Handler())
+	defer empty.Close()
+	if err := json.NewDecoder(get(t, empty.URL+"/api/photos", "t").Body).Decode(&body); err != nil || len(body.Photos) != 0 {
+		t.Fatalf("no photos: %v %v", body.Photos, err)
+	}
+}

@@ -1,7 +1,6 @@
 // @ts-check
-// The right-hand column: the family picture with the feed button under it,
-// then rooms that have nothing to press yet (the dining room's washer and
-// dryer, still to be connected).
+// The right-hand column: the family picture with the feed button under it.
+// (The dining room's washer and dryer come back here once they are connected.)
 
 import { h, icon } from './dom.js';
 import { usable, changedText, mark } from './controls.js';
@@ -10,7 +9,6 @@ import { label, bind } from './rooms.js';
 
 /**
  * @typedef {import('../store.js').Store} Store
- * @typedef {import('../store.js').Room} Room
  * @typedef {import('./controls.js').Updater} Updater
  */
 
@@ -65,19 +63,10 @@ function feederCard(store, id, portrait) {
   return { el, update };
 }
 
-/** A room with nothing to press yet: its planned devices, each "연결 전". @param {Room} room */
-function sideRoom(room) {
-  const names = /** @type {Record<string, string>} */ ({ washer: '세탁기', dryer: '건조기' });
-  const list = h('dl', { class: 'laundry' }, ...(room.planned || []).map((p) => h('div', {},
-    h('dt', {}, icon(p.kind === 'dryer' ? 'dryer' : 'washer'), p.name || names[p.kind] || p.kind),
-    h('dd', { class: 'soon' }, '연결 전'))));
-  return h('section', { class: 'card dining', 'aria-labelledby': 'side-' + room.id }, h('h2', { id: 'side-' + room.id }, room.name), list);
-}
-
 /**
  * @param {HTMLElement} root @param {Store} store
  * @param {import('./rooms.js').Layout} layout
- * @returns {{binders: Map<string, Updater[]>, arts: (() => void)[]}}
+ * @returns {Map<string, Updater[]>}
  */
 export function buildSide(root, store, layout) {
   /** @type {Map<string, Updater[]>} */
@@ -87,10 +76,9 @@ export function buildSide(root, store, layout) {
     bind(binders, id, c.update);
     return c.el;
   });
-  cards.push(...layout.side.map(sideRoom));
   root.replaceChildren(...cards);
   root.hidden = !cards.length;
   root.classList.toggle('alone', cards.length === 1);
   document.body.classList.toggle('no-side', !cards.length);
-  return { binders, arts: [] };
+  return binders;
 }

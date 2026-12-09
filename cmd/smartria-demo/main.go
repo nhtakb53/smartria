@@ -27,17 +27,14 @@ import (
 )
 
 // home is the room layout the screen draws; the real server reads it from
-// ~/.config/smartria/home.json. "planned" lists things the home has that
-// smartria does not reach yet; the screen draws them as dashed outlines.
+// ~/.config/smartria/home.json. Only devices smartria reaches are drawn.
 var home = map[string]any{
 	"rooms": []map[string]any{
-		{"id": "living", "name": "거실", "devices": []string{"light-01", "light-02", "light-03", "heater-01"},
-			"planned": []map[string]string{{"kind": "light", "name": "현관"}, {"kind": "ac"}, {"kind": "purifier"}, {"kind": "camera", "name": "카메라"}}},
-		{"id": "main", "name": "안방", "devices": []string{"light-04", "heater-03"}, "planned": []map[string]string{{"kind": "ac"}}},
-		{"id": "room2", "name": "작은방", "devices": []string{"light-05", "heater-04"}, "planned": []map[string]string{{"kind": "ac"}}},
+		{"id": "living", "name": "거실", "devices": []string{"light-01", "light-02", "light-03", "heater-01"}},
+		{"id": "main", "name": "안방", "devices": []string{"light-04", "heater-03"}},
+		{"id": "room2", "name": "작은방", "devices": []string{"light-05", "heater-04"}},
 		{"id": "room3", "name": "서재", "devices": []string{"light-06", "heater-05"}},
 		{"id": "kitchen", "name": "주방", "devices": []string{"light-07", "light-08", "fan-01"}},
-		{"id": "utility", "name": "다용도실", "devices": []string{}, "planned": []map[string]string{{"kind": "washer"}, {"kind": "dryer"}}},
 	},
 	"favorites": []string{"feeder-5"},
 	"hidden":    []string{"pc"}, // still served to voice and the API, just not drawn
@@ -140,6 +137,7 @@ func main() {
 	homeFile := flag.String("home", "", "a home.json to use instead of the built-in rooms")
 	uiVersion := flag.String("ui", ui.Version(), "the screen version sent in hello (change it to see an open screen reload)")
 	artDir := flag.String("art", "", "a folder of screen pictures (ink-lamp.webp, family-dashboard.webp …) for /api/art; none: plain icons")
+	photoDir := flag.String("photos", "", "a folder of idle-screen photos (1024x600) for /api/photos; none: the clock alone")
 	timerUnit := flag.Duration("minute", time.Minute, "how long a timer minute lasts (shorter to watch a fan timer end)")
 	flag.Parse()
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
@@ -164,6 +162,9 @@ func main() {
 	api := &web.Server{Hub: hub, Token: "bridge-demo", Screens: []string{"demo"}, Home: homeJSON, UI: *uiVersion, Log: log}
 	if *artDir != "" {
 		api.Art = os.DirFS(*artDir)
+	}
+	if *photoDir != "" {
+		api.Photos = os.DirFS(*photoDir)
 	}
 	mux.Handle("/", api.Handler())
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {

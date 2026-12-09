@@ -4,15 +4,17 @@
 //
 // Address: /ui/#t=<token> the first time; the token is then kept in this
 // browser and dropped from the address bar. ?night=1 or ?night=0 forces the
-// night dimming on or off.
+// night dimming on or off; ?idle=1 shows the idle screen at once, ?idle=0 never.
 //
 // The look follows private/dashboard-concept/DESIGN.md (2026-12-09): no
-// clock, no title, no "connected" words; only trouble is announced.
+// clock, no title, no "connected" words on the buttons; only trouble is
+// announced. The clock lives on the idle screen with the photos (view/idle.js).
 
 import { Store } from './store.js';
 import { layoutOf, buildRooms } from './view/rooms.js';
 import { buildSide } from './view/side.js';
 import { loadArt } from './view/art.js';
+import { startIdle } from './view/idle.js';
 import { hm } from './view/dom.js';
 import { startCast } from './cast.js';
 
@@ -40,8 +42,6 @@ addEventListener('hashchange', () => { if (/[#&]t=/.test(location.hash)) locatio
 
 /** @type {Map<string, Updater[]>} everything drawn for a device id */
 let binders = new Map();
-/** @type {(() => void)[]} pictures to put in once they arrive */
-let arts = [];
 let layoutKey = '';
 
 function relayout() {
@@ -49,11 +49,8 @@ function relayout() {
   const key = JSON.stringify([layout, store.home && store.home.labels]);
   if (key === layoutKey) return false;
   layoutKey = key;
-  const rooms = buildRooms($('rooms'), store, layout);
-  const side = buildSide($('side'), store, layout);
-  binders = new Map(rooms.binders);
-  for (const [id, us] of side.binders) binders.set(id, [...(binders.get(id) || []), ...us]);
-  arts = [...rooms.arts, ...side.arts];
+  binders = buildRooms($('rooms'), store, layout);
+  for (const [id, us] of buildSide($('side'), store, layout)) binders.set(id, [...(binders.get(id) || []), ...us]);
   return true;
 }
 
@@ -78,7 +75,6 @@ function draw() {
   queued = false;
   if (relayout()) all = true;
   const ids = all ? [...binders.keys()] : [...dirty];
-  if (all) for (const show of arts) show();
   all = false;
   dirty = new Set();
   for (const id of ids) {
@@ -174,6 +170,7 @@ startCast();
 tick();
 if (store.token) {
   loadArt(store.token, () => schedule(null));
+  startIdle($('idle'), store.token, params.get('idle'));
   store.loadHome();
   store.connect();
 }

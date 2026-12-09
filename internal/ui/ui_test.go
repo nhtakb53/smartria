@@ -20,7 +20,8 @@ func TestHandlerServesScreen(t *testing.T) {
 		{"/ui/", "text/html", "no-cache", `<script type="module" src="app.js">`},
 		{"/ui/app.js", "javascript", "no-cache", "new Store("},
 		{"/ui/view/rooms.js", "javascript", "no-cache", "export function buildRooms"},
-		{"/ui/style.css", "text/css", "no-cache", ".plan"},
+		{"/ui/style.css", "text/css", "no-cache", ".lamp"},
+		{"/ui/view/idle.js", "javascript", "no-cache", "export function startIdle"},
 		{"/ui/fonts/fonts.css", "text/css", "max-age=86400", `font-family:"Plex KR"`},
 		{"/ui/fonts/plex-kr-400-94.woff2", "font/woff2", "max-age=86400", "wOF2"},
 	}
