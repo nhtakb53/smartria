@@ -27,14 +27,54 @@ export function kindOf(id) {
   return 'switch';
 }
 
-/** Words for a command in flight. @param {Progress} p @param {boolean} wasOn */
-export function busyText(p, wasOn) {
+/**
+ * Words for a command in flight. While a command is pending the server
+ * already shows the asked-for state (sHome, the feeder, the PC), so a command
+ * from elsewhere (voice) is read from the state shown.
+ * @param {Progress} p @param {boolean} shownOn
+ */
+export function busyText(p, shownOn) {
   if (p.slow) return '월패드 기다리는 중';
   const w = p.want;
   if (w && w.target !== undefined) return w.target + '°로 바꾸는 중';
   if (w && w.speed) return '바꾸는 중';
-  const on = w && w.on !== undefined ? w.on : !wasOn;
+  const on = w && w.on !== undefined ? w.on : shownOn;
   return on ? '켜는 중' : '끄는 중';
+}
+
+const SPEED = /** @type {Record<string, string>} */ ({ low: '약', medium: '중', high: '강' });
+const DAYS_AGO = ['', '어제 ', '그제 '];
+
+/**
+ * When the device last changed and who changed it: when "14:20", "어제 21:45"
+ * or "12월 7일"; by "화면", "구글홈", "월패드" or empty. Undefined when the
+ * server has not seen it change since it started.
+ * @param {Device | undefined} d
+ * @returns {{when: string, by: string} | undefined}
+ */
+export function changedText(d) {
+  const c = d && d.changed;
+  if (!c) return undefined;
+  const at = new Date(c.at);
+  if (isNaN(at.getTime())) return undefined;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const day = new Date(at);
+  day.setHours(0, 0, 0, 0);
+  const ago = Math.round((today.getTime() - day.getTime()) / 864e5);
+  const hm = String(at.getHours()).padStart(2, '0') + ':' + String(at.getMinutes()).padStart(2, '0');
+  const when = ago >= 0 && ago < DAYS_AGO.length ? DAYS_AGO[ago] + hm : at.getMonth() + 1 + '월 ' + at.getDate() + '일';
+  // no command from smartria: for the wallpad's devices that is the wall switch, the wallpad or its app
+  const by = c.by === 'screen' ? '화면' : c.by === 'google' ? '구글홈' : /^(light|heater|fan)$/.test(d.kind) ? '월패드' : '';
+  return { when, by };
+}
+
+/** What a device is doing now, after its name: "켜짐", "23°", "강". @param {Device} d */
+export function stateWord(d) {
+  if (!d.state.on) return '꺼짐';
+  if (d.kind === 'heater') return deg(d.state.target);
+  if (d.kind === 'fan') return SPEED[d.state.speed || ''] || '켜짐';
+  return '켜짐';
 }
 
 /** The device if it can take a command now. @param {Store} store @param {string} id */
@@ -143,8 +183,8 @@ export function heaterBlock(store, id) {
     target.classList.toggle('draft', changing);
     mark(el, d, p);
     mark(power, d, p);
-    minus.toggleAttribute('disabled', !on);
-    plus.toggleAttribute('disabled', !on);
+    // − and + do nothing while the heating is off: show them only when they work
+    dial.hidden = !on && !changing;
   };
   return { el, update };
 }
@@ -187,6 +227,9 @@ export function fanBlock(store, id) {
 /** The feeder: hold the tile for a second, then a minute's rest. @param {Store} store @param {string} id @returns {Control} */
 export function feederTile(store, id) {
   const { el, n, s } = tile('feed', 'bowl');
+  // the last feed, so nobody feeds twice (on 2026-12-07 three feeds came within 25 minutes)
+  const last = h('span', { class: 'w' });
+  el.querySelector('.txt')?.append(last);
   const cooling = () => Date.now() - (store.done.get(id) || 0) < FEED_COOLDOWN_MS;
   holdToAct(el, HOLD_MS, () => !!usable(store, id) && !cooling(), () => store.command(id, { on: true }));
   /** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -196,6 +239,9 @@ export function feederTile(store, id) {
     n.textContent = d ? d.name : id;
     const cool = cooling();
     s.textContent = !d ? '없음' : !d.online ? '연결 안 됨' : p.busy ? '급식 중' : cool ? '방금 줬어요' : '1초 누르면 밥';
+    const c = changedText(d);
+    last.textContent = c ? '마지막 급식 ' + c.when + (c.by ? ' (' + c.by + ')' : '') : '';
+    last.hidden = !c;
     mark(el, d, p);
     el.classList.toggle('cool', cool);
     clearTimeout(wake);

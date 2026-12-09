@@ -5,7 +5,7 @@
 // they are pressed on the plan itself.
 
 import { h, deg } from './dom.js';
-import { controlFor, kindOf } from './controls.js';
+import { controlFor, kindOf, changedText, stateWord } from './controls.js';
 
 /**
  * @typedef {import('../store.js').Store} Store
@@ -43,6 +43,22 @@ export function buildRoom(root, store, room) {
   const temp = h('b');
   const now = h('p', { class: 'now' }, h('span', {}, '지금'), temp);
   const head = h('header', {}, h('h2', {}, room.name), now);
+  // the room's last change and who made it: "조명4 켜짐 · 14:20 월패드에서"
+  const recent = h('p', { class: 'recent' });
+  const showRecent = () => {
+    /** @type {import('../store.js').Device | undefined} */
+    let best;
+    let bestAt = 0;
+    for (const id of room.devices) {
+      const d = store.devices.get(id);
+      const at = d && d.changed ? Date.parse(d.changed.at) : NaN;
+      if (d && at > bestAt) { best = d; bestAt = at; }
+    }
+    const c = changedText(best);
+    recent.textContent = best && c ? best.name + ' ' + stateWord(best) + ' · ' + c.when + (c.by ? ' ' + c.by + '에서' : '') : '';
+    recent.hidden = !c;
+  };
+  for (const id of room.devices) bind(binders, id, showRecent);
   const list = h('div', { class: 'controls' });
   for (const id of ids) {
     const c = controlFor(store, id);
@@ -57,7 +73,7 @@ export function buildRoom(root, store, room) {
   } else {
     now.hidden = true;
   }
-  root.replaceChildren(head, list);
+  root.replaceChildren(head, recent, list);
   return binders;
 }
 

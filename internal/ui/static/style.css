@@ -88,8 +88,8 @@ ul { list-style: none; }
 .clock { display: flex; align-items: baseline; gap: var(--s3); flex: none; }
 .clock b { font-size: var(--t-head); font-weight: 600; font-variant-numeric: tabular-nums; }
 .clock span { color: var(--muted); font-size: var(--t-small); }
-.summary { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); flex: 1; color: var(--muted); }
-.summary li { white-space: nowrap; }
+/* the clock's size: what is on should read from across the room (원칙 1) */
+.summary { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s5); flex: 1; color: var(--muted); font-size: var(--t-head); line-height: 1.2; }.summary li { white-space: nowrap; }
 .summary li.on { color: var(--ink); }
 .summary li.k-warn { color: var(--warn); }
 .conn { color: var(--muted); font-size: var(--t-small); flex: none; }
@@ -113,13 +113,13 @@ ul { list-style: none; }
 }
 
 /* a raised tile: the one look of everything that can be pressed */
-.fx, .row.power, .step, .seg, .tile {
+.fx, .all, .row.power, .step, .seg, .tile {
   border: 1.5px solid var(--edge);
   border-radius: var(--r);
   background: var(--btn);
   box-shadow: 0 3px 0 oklch(0.10 0.008 65);
 }
-.fx:active, .row.power:active, .step:active:not(:disabled), .tile:active {
+.fx:active, .all:active:not(:disabled), .row.power:active, .step:active:not(:disabled), .tile:active {
   background: var(--btn-down);
   box-shadow: 0 1px 0 oklch(0.10 0.008 65);
   transform: translateY(2px);
@@ -149,7 +149,8 @@ ul { list-style: none; }
   isolation: isolate;
   overflow: hidden;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-auto-rows: auto;
   gap: var(--s1);
   padding: var(--s2) var(--s3);
   min-width: 0;
@@ -221,6 +222,23 @@ ul { list-style: none; }
 .fx.busy .ic circle { stroke-dasharray: 3 2.4; }
 .fx.lost { opacity: .35; }
 
+/* all the room's lamps at once: a long tile under them */
+.all {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  min-height: var(--tap);
+  padding: 0 var(--s3);
+  color: var(--ink);
+  font-weight: 600;
+}
+.all .ic { width: 26px; height: 26px; }
+.all.busy { border-style: dashed; border-color: currentColor; }
+.all:disabled { opacity: .35; box-shadow: none; }
+
 /* ---- panel -------------------------------------------------------------- */
 .panel { display: flex; flex-direction: column; gap: var(--s3); min-height: 0; }
 .room header { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s3); padding-bottom: var(--s2); }
@@ -247,6 +265,8 @@ ul { list-style: none; }
 .txt { display: flex; flex-direction: column; min-width: 0; }
 .txt .n { font-size: 18px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .txt .s { font-size: var(--t-small); color: var(--ink-2); white-space: nowrap; }
+.txt .w { font-size: var(--t-small); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recent { margin: calc(-1 * var(--s1)) 0 var(--s3); font-size: var(--t-small); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row.busy .s { color: var(--ink); }
 .lost { opacity: .45; }
 
@@ -349,7 +369,7 @@ ul { list-style: none; }
 .plan.mini.auto { display: none; }
 .plan.mini .cell { padding: var(--s1) var(--s2); }
 .plan.mini .n { font-size: var(--t-small); }
-.plan.mini .t, .plan.mini .m, .plan.mini .fx .l, .plan.mini .fx .ic { display: none; }
+.plan.mini .t, .plan.mini .m, .plan.mini .all, .plan.mini .fx .l, .plan.mini .fx .ic { display: none; }
 .plan.mini .big { font-size: var(--t-small); color: var(--ink-2); }
 .plan.mini .fxs { grid-template-columns: repeat(auto-fit, 12px); grid-auto-rows: 12px; gap: 5px; }
 .plan.mini .fx { padding: 0; border-radius: 50%; border: 0; box-shadow: none; background: var(--paper-3); }
@@ -370,7 +390,8 @@ body.night .idle-text, body.night .plan.mini { filter: brightness(.5); }
   .summary { order: 3; flex-basis: 100%; }
   .conn { margin-left: auto; }
   .body { display: flex; flex-direction: column; gap: var(--s5); }
-  .body > .plan { height: auto; aspect-ratio: var(--cols) / var(--rows); }
+  /* taller than the flat: a narrow room still fits its lamps and the room button */
+  .body > .plan { height: auto; aspect-ratio: var(--cols) / calc(var(--rows) * 1.5); }
   .body > .plan.auto { aspect-ratio: auto; }
   .cell { padding: var(--s1) var(--s2); }
   .cell .n { font-size: var(--t-small); }
@@ -380,6 +401,9 @@ body.night .idle-text, body.night .plan.mini { filter: brightness(.5); }
   .fx { max-width: 64px; }
   .tile { min-height: 104px; }
   .fx .l { display: none; }
+  .all { min-height: 44px; font-size: var(--t-small); }
+  .all .ic { display: none; }
+  .summary { font-size: var(--t-body); }
   .fx .ic { width: 24px; height: 24px; }
   .toast { right: var(--s4); max-width: none; }
   .idle { padding: var(--s5); flex-direction: column; align-items: flex-start; justify-content: flex-end; }

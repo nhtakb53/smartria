@@ -7,6 +7,7 @@ import (
 	"errors"
 	"sort"
 	"sync"
+	"time"
 )
 
 // Kinds of devices smartria exposes.
@@ -34,14 +35,29 @@ type State struct {
 	Speed   string   `json:"speed,omitempty"` // fan
 }
 
+// Who sent a command, for Change.By.
+const (
+	ByScreen = "screen" // a dashboard screen (Nest Hub, phone)
+	ByGoogle = "google" // the Matter bridge: voice or the Google Home app
+)
+
+// Change says when a device's state last changed while the server was up,
+// and what changed it. By is empty when no smartria command did: the wallpad
+// on the wall, the device's own app or its own schedule.
+type Change struct {
+	At time.Time `json:"at"`
+	By string    `json:"by,omitempty"`
+}
+
 // Device is what the API and the Matter bridge see.
 type Device struct {
-	ID      string `json:"id"`
-	Kind    string `json:"kind"`
-	Name    string `json:"name"`
-	Online  bool   `json:"online"`
-	Pending bool   `json:"pending"`
-	State   State  `json:"state"`
+	ID      string  `json:"id"`
+	Kind    string  `json:"kind"`
+	Name    string  `json:"name"`
+	Online  bool    `json:"online"`
+	Pending bool    `json:"pending"`
+	State   State   `json:"state"`
+	Changed *Change `json:"changed,omitempty"` // kept by the hub; device sources leave it empty
 }
 
 // Command is a request to change a device. Only the fields set are applied.
@@ -66,10 +82,22 @@ type Hub struct {
 	owner   map[string]Controller
 	subs    map[chan Device]struct{}
 	waiting map[string]bool // sources that have not published all their devices yet
+	sent    map[string]sent // the last command per device, to say who caused the next change
+	now     func() time.Time
 }
 
+type sent struct {
+	at time.Time
+	by string
+}
+
+// commandWindow is how long after a command a state change is put down to
+// it. The wallpad takes up to about 15 s, waking the PC about 35 s.
+const commandWindow = 2 * time.Minute
+
 func NewHub() *Hub {
-	return &Hub{devices: map[string]Device{}, owner: map[string]Controller{}, subs: map[chan Device]struct{}{}, waiting: map[string]bool{}}
+	return &Hub{devices: map[string]Device{}, owner: map[string]Controller{}, subs: map[chan Device]struct{}{},
+		waiting: map[string]bool{}, sent: map[string]sent{}, now: time.Now}
 }
 
 // Expect registers a device source (sHome, PC switch …) that has not yet
@@ -106,8 +134,27 @@ func (h *Hub) Put(d Device, owner Controller) {
 func (h *Hub) PutAll(ds []Device, owner Controller) {
 	h.mu.Lock()
 	var changed []Device
+	now := h.now()
 	for _, d := range ds {
 		old, existed := h.devices[d.ID]
+		d.Changed = old.Changed
+		c, commanded := h.sent[d.ID]
+		if commanded && now.Sub(c.at) >= commandWindow {
+			delete(h.sent, d.ID)
+			commanded = false
+		}
+		if existed && !sameSetting(old.State, d.State) {
+			d.Changed = &Change{At: now}
+			if commanded {
+				d.Changed.By = c.by
+			}
+		}
+		// The command is done once the device stops waiting on it (sHome shows
+		// the asked-for state while pending), or once it changed without waiting.
+		// Later changes are someone else's.
+		if commanded && !d.Pending && (old.Pending || d.Changed != old.Changed) {
+			delete(h.sent, d.ID)
+		}
 		h.devices[d.ID] = d
 		if owner != nil {
 			h.owner[d.ID] = owner
@@ -131,6 +178,13 @@ func (h *Hub) PutAll(ds []Device, owner Controller) {
 			}
 		}
 	}
+}
+
+// sameSetting compares what someone can set (on, target, speed), not readings
+// such as the room temperature, which change on their own.
+func sameSetting(a, b State) bool {
+	eq := func(x, y *float64) bool { return (x == nil) == (y == nil) && (x == nil || *x == *y) }
+	return a.On == b.On && eq(a.Target, b.Target) && a.Speed == b.Speed
 }
 
 func same(a, b Device) bool {
@@ -161,13 +215,33 @@ func (h *Hub) List() []Device {
 
 // Command routes a command to the device's controller.
 func (h *Hub) Command(id string, cmd Command) error {
-	h.mu.RLock()
+	return h.CommandFrom(id, cmd, "")
+}
+
+// CommandFrom is Command with who sent it (ByScreen, ByGoogle), so the state
+// change it causes is put down to them in Device.Changed.
+func (h *Hub) CommandFrom(id string, cmd Command, by string) error {
+	h.mu.Lock()
 	c := h.owner[id]
-	h.mu.RUnlock()
+	prev, had := h.sent[id]
+	if c != nil {
+		h.sent[id] = sent{at: h.now(), by: by}
+	}
+	h.mu.Unlock()
 	if c == nil {
 		return ErrUnknownDevice
 	}
-	return c.Command(id, cmd)
+	err := c.Command(id, cmd)
+	if err != nil {
+		h.mu.Lock()
+		if had {
+			h.sent[id] = prev
+		} else {
+			delete(h.sent, id)
+		}
+		h.mu.Unlock()
+	}
+	return err
 }
 
 // Subscribe returns a channel of device changes. Call the cancel func when done.

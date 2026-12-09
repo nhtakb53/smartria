@@ -1,13 +1,14 @@
 // @ts-check
 // The floor plan. Each room sits where home.json puts it ("at": column, row,
 // width, height on the plan grid) and the walls are the gaps between rooms.
-// Every light is a big button on its room's floor: press it to switch it. A
-// room with heating or ventilation is itself a button that opens those in
-// the panel. A lit room's floor is lit; a room whose floor heating is still
+// Every light is a big button on its room's floor: press it to switch it.
+// A room with several lights also has one button for all of them. A room
+// with heating or ventilation is itself a button that opens those in the
+// panel. A lit room's floor is lit; a room whose floor heating is still
 // below its target warms from the floor up.
 
 import { h, deg } from './dom.js';
-import { kindOf, flip } from './controls.js';
+import { kindOf, flip, usable } from './controls.js';
 import { panelDevices } from './panel.js';
 import { icon } from './icons.js';
 
@@ -22,6 +23,30 @@ const SPEED = /** @type {Record<string, string>} */ ({ low: '약', medium: '중'
 /** "식탁 불" → "식탁": the room already says what kind of thing it is. @param {string} name */
 function short(name) {
   return name.replace(/\s*불$/, '') || name;
+}
+
+/**
+ * Short words for a lamp waiting on the wallpad.
+ * @param {import('./controls.js').Progress} p @param {boolean} shownOn
+ */
+function lampWait(p, shownOn) {
+  if (p.slow) return '기다리는 중';
+  // while a command is pending the server already shows the asked-for state
+  const on = p.want && p.want.on !== undefined ? p.want.on : shownOn;
+  return on ? '켜는 중' : '끄는 중';
+}
+
+/**
+ * The room button: if any lamp is on, turn the lit ones off; else turn all on.
+ * Lamps busy with a command or offline are left alone.
+ * @param {Store} store @param {string[]} ids
+ */
+function flipAll(store, ids) {
+  const on = !ids.some((id) => store.devices.get(id)?.state.on);
+  for (const id of ids) {
+    const d = usable(store, id);
+    if (d && d.state.on !== on) store.command(id, { on });
+  }
 }
 
 /**
@@ -64,6 +89,12 @@ export function buildPlan(root, store, rooms, grid, onSelect) {
     const temp = h('span', { class: 't' });
     const big = h('b', { class: 'big' });
     const meta = h('span', { class: 'm' });
+    // a room with several lamps gets one button for all of them, like the
+    // Google Home group of the same name (Home Assistant's area card does the same)
+    const allWord = h('span', { class: 'l' });
+    const all = lamps.length > 1
+      ? h('button', { class: 'all', type: 'button', onclick: () => flipAll(store, lights) }, icon('lamp'), allWord)
+      : null;
     const selectable = panelDevices(store, room).length > 0;
     const pick = selectable
       ? h('button', { class: 'pick', type: 'button', 'aria-pressed': 'false', 'aria-label': room.name + ' 난방·환기', onclick: () => onSelect(room.id) })
@@ -72,6 +103,7 @@ export function buildPlan(root, store, rooms, grid, onSelect) {
       pick,
       h('span', { class: 'top' }, h('span', { class: 'n' }, room.name), temp),
       lamps.length ? h('span', { class: 'fxs', style: `--n:${lamps.length}` }, ...lamps.map((l) => l.btn)) : big,
+      all,
       meta);
     if (pick) cells.set(room.id, { cell, pick });
 
@@ -83,12 +115,24 @@ export function buildPlan(root, store, rooms, grid, onSelect) {
         const on = !!d && d.state.on;
         if (on) lit++;
         const name = d ? d.name : id;
-        label.textContent = short(name);
+        const p = store.progress(id);
+        // the wallpad takes 7 to 12 seconds: say so on the lamp itself, in place of its name
+        label.textContent = !d || !d.online ? '연결 안 됨' : p.busy ? lampWait(p, on) : short(name);
         btn.setAttribute('aria-label', name);
         btn.setAttribute('aria-checked', String(on));
         btn.classList.toggle('on', on);
-        btn.classList.toggle('busy', store.progress(id).busy);
+        btn.classList.toggle('busy', p.busy);
         btn.classList.toggle('lost', !d || !d.online);
+      }
+      if (all) {
+        // one lamp on its way says so on that lamp; the room button speaks for several
+        const busy = lights.filter((id) => store.progress(id).busy);
+        const many = busy.length > 1;
+        const turningOn = busy.some((id) => store.progress(id).want?.on === true);
+        allWord.textContent = many ? (turningOn ? '켜는 중' : '끄는 중') : lit ? '모두 끄기' : '모두 켜기';
+        all.setAttribute('aria-label', room.name + ' 불 ' + (lit ? '모두 끄기' : '모두 켜기'));
+        all.classList.toggle('busy', many);
+        all.toggleAttribute('disabled', !lights.some((id) => usable(store, id)));
       }
       const heater = ds.find((d) => d && d.kind === 'heater');
       const fan = ds.find((d) => d && d.kind === 'fan');

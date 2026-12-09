@@ -164,6 +164,11 @@ Gio와 Fyne은 시스템 글꼴을 찾아 쓴다. WASM에는 시스템 글꼴이
 | home-assistant/frontend(온도 조절) | | | ± 는 숫자만 바로 바꾸고 마지막 누름 1초 뒤 한 번 보낸다. 실패하면 되돌린다 |
 | alpacalabs-de/hauspanel | 130 | | 아이콘 탭은 켜고 끄기, 나머지 탭은 상세. 난방 표시는 실제로 데울 때만 |
 
+- 2026-12-09 다시 본 것(웹 검색 결과와 공식 문서 요약만 읽었다. 화면을 직접 띄워 보지는 않았다)
+  - Home Assistant 방 카드(area card)에는 `features: - type: area-controls`가 있다. 커뮤니티 글에 따르면 방의 불을 한 번에 켜고 끄는 버튼이고, 하나라도 켜져 있는지 보인다. 이 버튼의 동작을 바꾸는 설정은 없다는 요청 글도 있다. → 전등이 둘 이상인 방에 "모두 끄기/켜기" 버튼을 두었다.
+  - NeonPlan 3D 위키: "램프를 탭하면 켜고 끄기, 밀면 밝기, 길게 누르면 색". 방 전체 두 번 탭은 위키에서 확인하지 못했다(위 표의 내용은 12-06에 읽은 것).
+  - Home Assistant 포럼 "꺼진 온도 조절기의 목표 온도를 숨길 수 있나": 꺼졌는데 21°가 보여 헷갈린다는 질문에 답은 "안 된다"뿐이었다(오래된 글). → 꺼진 난방에서 − 목표 + 줄을 숨겼다.
+  - 출처: https://www.home-assistant.io/dashboards/area/ , https://community.home-assistant.io/t/customizable-light-button-action-in-area-card/797900 , https://github.com/Mastershort/neonplan3d/wiki , https://community.home-assistant.io/t/can-i-hide-the-target-temperature-on-thermostat-card-when-a-climate-control-is-off/657261
 - 2D 평면에서 램프마다 `radial-gradient`로 빛을 깔거나 바닥 난방을 그린 공개 예시는 못 찾았다.
 - GitHub에서 "wallpad"를 별 순으로 찾으면 RS485 연동(eigger/espcomponents 등)뿐이고 화면 참고거리는 없었다.
 - 화면에 반영한 것: 램프 탭과 방 탭 나누기, 실제로 데우는 방(지금 온도 < 목표)만 바닥이 따뜻해지는 표시, 명령을 기다리는 동안 그 자리에서 깜박이기. 탭하자마자 켜진 것으로 그리는 방식(ha-fusion)은 따르지 않는다. 서버가 확인하기 전에는 "켜는 중"으로 둔다(`docs/dashboard.md` 5절).

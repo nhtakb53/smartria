@@ -147,6 +147,7 @@ func run(envPath, cfgDir string, log *slog.Logger) error {
 		fd := &feeder.Feeder{Dev: dev, Name: env["FEEDER_NAME"], Buttons: buttons, Hub: hub, Log: flog}
 		if id := env["FEEDER_ID"]; id != "" {
 			// DHCP로 주소가 바뀌면 급식기의 UDP 알림으로 새 주소를 찾는다
+			known := env["FEEDER_ADDR"]
 			fd.Relocate = func(ctx context.Context) error {
 				ip, err := tuya.Discover(ctx, id)
 				if err != nil {
@@ -154,7 +155,11 @@ func run(envPath, cfgDir string, log *slog.Logger) error {
 				}
 				addr := net.JoinHostPort(ip, "6668")
 				dev.SetAddr(addr)
-				flog.Info("급식기 주소", "addr", addr)
+				// 끊긴 동안 1분마다 다시 찾는다. 주소가 같으면 기록하지 않는다(2026-12-08 15시간에 934줄)
+				if addr != known {
+					flog.Info("급식기 주소", "addr", addr)
+					known = addr
+				}
 				return nil
 			}
 		}
@@ -170,6 +175,7 @@ func run(envPath, cfgDir string, log *slog.Logger) error {
 		Token:   env["SMARTRIA_TOKEN"],
 		Screens: splitList(env["SCREEN_TOKENS"]),
 		Home:    func() ([]byte, error) { return os.ReadFile(homePath) },
+		UI:      ui.Version(),
 		Log:     log.With("src", "web"),
 	}
 	mux := http.NewServeMux()
