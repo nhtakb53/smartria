@@ -50,6 +50,7 @@
 - 터치는 미디어 세션이 열려 있을 때만 앱에 전달된다는 보고가 있다. Cast 미디어 오버레이가 터치를 가로챈다는 사례도 있다.
 - Hub 마이크는 수신기에서 열리지 않았다(2026-12-03, 터치 없는 HTTPS 페이지, 권한 `denied`). 터치 뒤와 등록한 앱은 아직 시험하지 않았다.
 - SmartThings API는 2026-11-04부터 유료(Developer Plan 월 $4.99)다. 2026-12-15 이후 플랜 없는 연동은 막힐 수 있다.
+- 2026-12-09 사용자는 SmartThings를 쓰지 않기로 했다: "그정도로돈내면서 할거까진 아닌데". 집 세탁기·건조기(삼성)가 SmartThings에 있어서, 화면에 남은 시간을 넣는 일도 하지 않는다. Google Home에도 보이지만 Google Home 상태를 서버가 읽을 API는 한국에 없다(`research/02-device-control.md`).
 - Gemini for Home 한국어가 2026년 12월 출시 예정이다. 루틴의 음성 시작 조건이 바뀔 수 있다.
 - Node 22(Matter 사이드카)는 glibc 2.28 이상이 필요하다. Jetson Nano(Ubuntu 18.04)라면 Docker가 필요하다.
 
