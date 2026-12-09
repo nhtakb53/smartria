@@ -30,14 +30,8 @@ const shot = async (name) => {
 const size = (w, h, mobile) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile });
 const go = async (q) => { await send('Page.navigate', { url: base + q }); await sleep(2500); };
 const log = (...a) => console.log(...a);
-// a lamp by its aria-label ("거실 식탁 불"): press it, or read it
-const lamp = (name, press) => ev(`(() => {
-  const b = [...document.querySelectorAll('.lamp')].find(b => b.getAttribute('aria-label') === ${JSON.stringify(name)});
-  if (!b) return 'none';
-  if (${!!press}) b.click();
-  return b.className + ' | checked=' + b.getAttribute('aria-checked') + ' | ' + b.textContent.trim();
-})()`);
-const heat = (room) => ev(`(() => { const c = [...document.querySelectorAll('.climate-room')].find(c => c.querySelector('h2').textContent === ${JSON.stringify(room)}); return c.querySelector('.heat-readout').textContent; })()`);
+// a room card: its temperature and heating
+const heat = (room) => ev(`(() => { const c = [...document.querySelectorAll('.room')].find(c => c.querySelector('h2').textContent === ${JSON.stringify(room)}); return c ? c.querySelector('.room-temp').textContent + ' ' + c.querySelector('.heat-state').textContent : 'none'; })()`);
 // the fan row: pressed speed (*), waiting (~), timer
 const fan = () => ev(`[...document.querySelectorAll('.vent .segments button, .vent .timer-buttons button')].map(b => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '') + (b.classList.contains('wanted') ? '~' : '')).join(' ') + ' | ' + document.querySelector('.timer-state').textContent + ' | ' + document.querySelector('.external-speed').textContent`);
 const press = (sel, text) => ev(`[...document.querySelectorAll(${JSON.stringify(sel)})].find(b => b.textContent === ${JSON.stringify(text)}).click()`);
@@ -65,26 +59,10 @@ await size(1024, 600, false);
 
 await go('/ui/?night=0&idle=0#t=demo');
 log('errors on load:', errs.length ? errs : 'none');
-log('rooms:', await ev(`[...document.querySelectorAll('.band')].map(b => [...b.querySelectorAll('h2')].map(h => h.textContent).join('+')).join(' / ')`), '| side:', await ev(`[...document.querySelectorAll('aside .card')].map(c => c.getAttribute('aria-label') || c.querySelector('h2').textContent).join(',')`));
+log('rooms:', await ev(`[...document.querySelectorAll('.room h2')].map(h => h.textContent).join(', ')`), '| fans:', await ev(`[...document.querySelectorAll('.vent h2')].map(h => h.textContent).join(',')`), '| side:', await ev(`[...document.querySelectorAll('aside .card')].map(c => c.getAttribute('aria-label') || '').join(',')`), '| lamps drawn:', await ev(`document.querySelectorAll('.lamp').length`));
 log('buttons:', await sizes());
 log('scroll:', await ev(`[document.documentElement.scrollWidth, document.documentElement.scrollHeight].join('x')`));
 await shot('t0-start');
-
-// 1. a lamp: "켜는 중" in place of its name, then on
-log('거실 식탁 불 tap:', await lamp('거실 식탁 불', true));
-await sleep(300);
-log('after 0.3s:', await lamp('거실 식탁 불'));
-await shot('t1-pending');
-await sleep(3500);
-log('after 3.8s:', await lamp('거실 식탁 불'));
-
-// 2. a light that never takes (demo -fail light-08): back, and a notice
-await lamp('주방 베란다 불', true);
-await sleep(300);
-log('베란다 after 0.3s:', await lamp('주방 베란다 불'));
-await sleep(3500);
-log('베란다 after 3.8s:', await lamp('주방 베란다 불'), '| toast:', await toast());
-await shot('t2-fail');
 
 // 3. heating is shown, not set
 log('거실 heating:', await heat('거실'), '| 작은방:', await heat('작은방'));
@@ -155,10 +133,14 @@ await shot('t9-idle');
 await swipe(700, 400);
 await sleep(1500);
 log('idle swipe left: new photo', (await photo()) !== first, '| still idle', await ev(`!document.getElementById('idle').hidden`));
-const lit = await ev(`document.querySelectorAll('.lamp[aria-checked="true"]').length`);
-await swipe(120, 122);
+// a tap where the fan's 3단 button is under the idle screen
+const pressedBefore = await fan();
+const at = await ev(`(() => { const b = [...document.querySelectorAll('.vent .segments button')].find(b => b.textContent === '3단'); const r = b.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; })()`);
+await ev(`(() => { const el = document.getElementById('idle');
+  const p = (t) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: ${at[0]}, clientY: ${at[1]}, pointerId: 1 }));
+  p('pointerdown'); p('pointerup'); el.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: ${at[0]}, clientY: ${at[1]} })); })()`);
 await sleep(500);
-log('idle tap: gone', await ev(`document.getElementById('idle').hidden`), '| lamps unchanged', (await ev(`document.querySelectorAll('.lamp[aria-checked="true"]').length + document.querySelectorAll('.lamp.busy').length`)) === lit);
+log('idle tap: gone', await ev(`document.getElementById('idle').hidden`), '| fan unchanged', (await fan()) === pressedBefore);
 
 log('errors total:', errs.length ? errs : 'none');
 ws.close();

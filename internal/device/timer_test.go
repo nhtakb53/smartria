@@ -145,3 +145,84 @@ func TestTimerCanBeRemovedOrReplaced(t *testing.T) {
 		t.Fatalf("unknown device: %v", err)
 	}
 }
+
+// A restored timer still to come runs on and is shown on the device.
+func TestRestoredTimerRunsOn(t *testing.T) {
+	h := NewHub()
+	m := &manual{}
+	h.after = m.after
+	saves := 0
+	h.TimersChanged = func() { saves++ }
+	until := h.now().Add(20 * time.Minute)
+	if dropped := h.RestoreTimers(map[string]Timer{"fan-01": {Until: until, Minutes: 30}}); len(dropped) != 0 {
+		t.Fatalf("dropped %v", dropped)
+	}
+	f := &fan{h: h}
+	h.Put(Device{ID: "fan-01", Kind: KindFan, Online: true, State: State{On: true, Speed: SpeedMedium}}, f)
+	d, _ := h.Get("fan-01")
+	if d.Timer == nil || !d.Timer.Until.Equal(until) || d.Timer.Minutes != 30 {
+		t.Fatalf("restored timer on the device: %+v", d.Timer)
+	}
+	m.fns[0]()
+	f.done("fan-01")
+	if d, _ := h.Get("fan-01"); d.State.On || d.Timer != nil || d.Changed == nil || d.Changed.By != ByTimer {
+		t.Fatalf("after the restored timer: %+v timer %+v changed %+v", d.State, d.Timer, d.Changed)
+	}
+	if got := h.Timers(); len(got) != 0 || saves == 0 {
+		t.Fatalf("timers after firing: %v, saves %d", got, saves)
+	}
+}
+
+// A timer that came due while the server was down fires once the fan is seen
+// on: the off command cannot go before sHome has published the fan.
+func TestOverdueTimerFiresWhenTheFanShowsUp(t *testing.T) {
+	h := NewHub()
+	m := &manual{}
+	h.after = m.after
+	h.RestoreTimers(map[string]Timer{"fan-01": {Until: h.now().Add(-5 * time.Minute), Minutes: 30}})
+	m.fns[0]() // due at once, but the fan is not known yet: nothing to send to
+	if len(h.Timers()) != 1 {
+		t.Fatal("the overdue timer went before the fan was known")
+	}
+	f := &fan{h: h}
+	h.Put(Device{ID: "fan-01", Kind: KindFan, Online: true, State: State{On: true, Speed: SpeedHigh}}, f)
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		f.mu.Lock()
+		n := len(f.cmds)
+		f.mu.Unlock()
+		if n > 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the overdue timer did not turn the fan off")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if c := f.cmds[0]; c.On == nil || *c.On {
+		t.Fatalf("command: %+v; want off", c)
+	}
+}
+
+// Too late, or the fan was turned off meanwhile: the restored timer goes.
+func TestRestoredTimerDropped(t *testing.T) {
+	h := NewHub()
+	m := &manual{}
+	h.after = m.after
+	dropped := h.RestoreTimers(map[string]Timer{
+		"fan-01": {Until: h.now().Add(10 * time.Minute), Minutes: 30},
+		"fan-02": {Until: h.now().Add(-2 * MaxOverdue), Minutes: 30},
+	})
+	if len(dropped) != 1 || dropped[0] != "fan-02" {
+		t.Fatalf("dropped %v; want fan-02", dropped)
+	}
+	f := &fan{h: h}
+	h.Put(Device{ID: "fan-01", Kind: KindFan, Online: true, State: State{Speed: SpeedMedium}}, f) // off
+	if len(h.Timers()) != 0 {
+		t.Fatalf("a fan seen off kept its timer: %v", h.Timers())
+	}
+	m.fns[0]()
+	if len(f.cmds) != 0 {
+		t.Fatalf("a dropped timer sent %+v", f.cmds)
+	}
+}

@@ -1,12 +1,10 @@
 // @ts-check
-// The right-hand column: the family picture with the feed button under it,
-// then the kitchen fan (끔·2단·3단 and its timer).
+// The right-hand column: the family picture with the feed button under it.
 
 import { h, icon } from './dom.js';
 import { usable, changedText, mark } from './controls.js';
 import { art, showArt } from './art.js';
 import { label, bind } from './rooms.js';
-import { ventCard } from './vent.js';
 
 /**
  * @typedef {import('../store.js').Store} Store
@@ -77,14 +75,6 @@ export function buildSide(root, store, layout) {
     bind(binders, id, c.update);
     return c.el;
   });
-  // the fans under the picture: the column was emptier than the rooms beside
-  // it once the washer and dryer were left out (2026-12-09 "저쪽으로 뭐 넣어서
-  // 균형 맞춰보자"), and the lamps get the height the fan row took
-  for (const { id } of layout.vents) {
-    const c = ventCard(store, id);
-    bind(binders, id, c.update);
-    cards.push(c.el);
-  }
   root.replaceChildren(...cards);
   root.hidden = !cards.length;
   root.classList.toggle('alone', cards.length === 1);

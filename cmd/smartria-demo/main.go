@@ -39,7 +39,6 @@ var home = map[string]any{
 	"favorites": []string{"feeder-5"},
 	"hidden":    []string{"pc"}, // still served to voice and the API, just not drawn
 	"labels":    map[string]string{"feeder-5": "밥 주기"},
-	"night":     map[string]string{"from": "22:00", "to": "07:00"},
 }
 
 func devices() []device.Device {
