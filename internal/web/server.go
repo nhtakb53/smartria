@@ -3,6 +3,7 @@
 package web
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -26,7 +27,10 @@ type Server struct {
 	// When it is nil or the file does not exist the answer is 404 and the
 	// screen groups devices by kind instead.
 	Home func() ([]byte, error)
-	Log  *slog.Logger
+	// UI is the version of the screen files (ui.Version). It opens every event
+	// stream as a hello event, so an open screen reloads itself after a deploy.
+	UI  string
+	Log *slog.Logger
 }
 
 func (s *Server) Handler() http.Handler {
@@ -42,19 +46,31 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) auth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		got, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-		ok := false
-		for _, t := range append([]string{s.Token}, s.Screens...) {
+		by := ""
+		for i, t := range append([]string{s.Token}, s.Screens...) {
 			// check every token, so the time taken does not tell which one is close
 			if t != "" && subtle.ConstantTimeCompare([]byte(got), []byte(t)) == 1 {
-				ok = true
+				by = device.ByScreen
+				if i == 0 {
+					by = device.ByGoogle // the bridge's token
+				}
 			}
 		}
-		if !ok {
+		if by == "" {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 			return
 		}
-		next(w, r)
+		next(w, r.WithContext(context.WithValue(r.Context(), senderKey{}, by)))
 	}
+}
+
+type senderKey struct{}
+
+// sender is who made the request: device.ByGoogle for the bridge's token,
+// device.ByScreen for a screen's.
+func sender(r *http.Request) string {
+	by, _ := r.Context().Value(senderKey{}).(string)
+	return by
 }
 
 // home serves home.json as it is on disk, read on every request so an edit
@@ -116,7 +132,7 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad json: " + err.Error()})
 		return
 	}
-	err := s.Hub.Command(id, cmd)
+	err := s.Hub.CommandFrom(id, cmd, sender(r))
 	switch {
 	case errors.Is(err, device.ErrUnknownDevice):
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "unknown device " + id})
@@ -154,6 +170,11 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		_, err := fmt.Fprintf(w, "event: device\ndata: %s\n\n", b)
 		fl.Flush()
 		return err
+	}
+	// the bridge reads only device events; a screen compares ui with the one it loaded with
+	hello, _ := json.Marshal(map[string]string{"ui": s.UI})
+	if _, err := fmt.Fprintf(w, "event: hello\ndata: %s\n\n", hello); err != nil {
+		return
 	}
 	for _, d := range s.Hub.List() {
 		if send(d) != nil {

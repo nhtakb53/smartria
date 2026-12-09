@@ -83,10 +83,27 @@ func (f *fake) Command(id string, c device.Command) error {
 	if !ok {
 		return device.ErrUnknownDevice
 	}
+	before := d.State
 	d.Pending = true
-	if strings.HasPrefix(id, "feeder") {
-		d.State.On = true // the real feeder shows "on" while it feeds
+	// like the real sources, show the asked-for state while the command is pending
+	// (the sHome adapter merges it, the feeder shows "on" while it feeds)
+	asked := d.State
+	switch {
+	case strings.HasPrefix(id, "feeder"):
+		asked.On = true
+	default:
+		if c.On != nil {
+			asked.On = *c.On
+		}
+		if c.Target != nil {
+			asked.Target = device.F(*c.Target)
+		}
+		if c.Speed != "" {
+			asked.Speed = c.Speed
+			asked.On = true
+		}
 	}
+	d.State = asked
 	f.hub.Put(d, nil)
 
 	delay := 2 * time.Second
@@ -104,22 +121,11 @@ func (f *fake) Command(id string, c device.Command) error {
 		defer f.mu.Unlock()
 		d, _ := f.hub.Get(id)
 		d.Pending = false
-		if !f.fail[id] {
-			switch {
-			case strings.HasPrefix(id, "feeder"):
-				d.State.On = false // feeding is over; the switch turns itself off
-			default:
-				if c.On != nil {
-					d.State.On = *c.On
-				}
-				if c.Target != nil {
-					d.State.Target = device.F(*c.Target)
-				}
-				if c.Speed != "" {
-					d.State.Speed = c.Speed
-					d.State.On = true
-				}
-			}
+		switch {
+		case f.fail[id]:
+			d.State = before // the wallpad did not take it
+		case strings.HasPrefix(id, "feeder"):
+			d.State.On = false // feeding is over; the switch turns itself off
 		}
 		f.hub.Put(d, nil)
 	}()
@@ -130,6 +136,7 @@ func main() {
 	addr := flag.String("addr", "127.0.0.1:8731", "listen address (keep it on localhost)")
 	failIDs := flag.String("fail", "light-08", "comma-separated device ids whose commands never take")
 	homeFile := flag.String("home", "", "a home.json to use instead of the built-in rooms")
+	uiVersion := flag.String("ui", ui.Version(), "the screen version sent in hello (change it to see an open screen reload)")
 	flag.Parse()
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 
@@ -149,7 +156,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /ui/", ui.Handler())
-	mux.Handle("/", (&web.Server{Hub: hub, Token: "demo", Home: homeJSON, Log: log}).Handler())
+	mux.Handle("/", (&web.Server{Hub: hub, Token: "bridge-demo", Screens: []string{"demo"}, Home: homeJSON, UI: *uiVersion, Log: log}).Handler())
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/ui/#t=demo", http.StatusFound)
 	})

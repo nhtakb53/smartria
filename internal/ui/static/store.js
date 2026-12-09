@@ -7,7 +7,8 @@ import { openStream } from './sse.js';
 
 /**
  * @typedef {{on: boolean, current?: number, target?: number, min?: number, max?: number, speed?: string}} State
- * @typedef {{id: string, kind: string, name: string, online: boolean, pending: boolean, state: State}} Device
+ * @typedef {{at: string, by?: string}} Change  when the state last changed while the server was up; by: "screen", "google" or empty (the wallpad, the device's own app)
+ * @typedef {{id: string, kind: string, name: string, online: boolean, pending: boolean, state: State, changed?: Change}} Device
  * @typedef {{on?: boolean, target?: number, speed?: string}} Command
  * @typedef {{id: string, name: string, devices: string[], at?: number[]}} Room  at: [column, row, width, height] on the plan grid
  * @typedef {{rooms: Room[], favorites: string[], hidden?: string[], plan?: {cols: number, rows: number}, night?: {from: string, to: string}}} Home  hidden: device ids never drawn
@@ -31,6 +32,7 @@ export class Store {
     this.home = null;
     this.connected = false;
     this.refused = false; // the server said the token is wrong
+    this.ui = ''; // the screen files' version, from the first hello event
     /** @type {Date | null} */
     this.lastUpdate = null;
     /** @type {Set<(ids: string[] | null) => void>} null means "everything" */
@@ -77,6 +79,13 @@ export class Store {
         this.emit(null);
       },
       onEvent: (type, data) => {
+        if (type === 'hello') {
+          // the screen files this page loaded with; a new deploy brings others
+          const ui = JSON.parse(data).ui || '';
+          if (this.ui && ui && ui !== this.ui) location.reload();
+          else this.ui = ui;
+          return;
+        }
         if (type !== 'device') return;
         /** @type {Device} */
         const d = JSON.parse(data);

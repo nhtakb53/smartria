@@ -4,15 +4,37 @@
 package ui
 
 import (
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"io/fs"
 	"mime"
 	"net/http"
 	"strings"
+	"sync"
 )
 
 //go:embed static
 var static embed.FS
+
+// Version is a short hash of every screen file. The server sends it when a
+// screen connects, and a screen that loaded other files reloads itself.
+var Version = sync.OnceValue(func() string {
+	h := sha256.New()
+	_ = fs.WalkDir(static, "static", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := static.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		h.Write([]byte(path + "\x00"))
+		h.Write(b)
+		return nil
+	})
+	return hex.EncodeToString(h.Sum(nil))[:12]
+})
 
 func init() {
 	// not in Go's built-in table; the type a system file gives varies

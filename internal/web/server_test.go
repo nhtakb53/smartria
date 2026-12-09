@@ -1,12 +1,14 @@
 package web
 
 import (
+	"bufio"
 	"encoding/json"
 	"io"
 	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/nhtakb53/smartria/internal/device"
@@ -91,5 +93,62 @@ func TestHome(t *testing.T) {
 	file, err = []byte(`{"rooms":`), nil
 	if got := get(t, srv.URL+"/api/home", "t").StatusCode; got != 500 {
 		t.Errorf("broken file: HTTP %d, want 500", got)
+	}
+}
+
+// switcher turns a device on or off right away, like a fast wallpad.
+type switcher struct{ hub *device.Hub }
+
+func (s switcher) Command(id string, c device.Command) error {
+	d, _ := s.hub.Get(id)
+	d.State.On = *c.On
+	s.hub.Put(d, nil)
+	return nil
+}
+
+func TestCommandSaysWhoChangedIt(t *testing.T) {
+	hub := device.NewHub()
+	hub.Put(device.Device{ID: "light-01", Kind: device.KindLight, Online: true}, switcher{hub})
+	srv := httptest.NewServer((&Server{Hub: hub, Token: "bridge", Screens: []string{"hub"}, Log: quiet()}).Handler())
+	defer srv.Close()
+	for _, c := range []struct{ token, body, by string }{
+		{"hub", `{"on":true}`, device.ByScreen},
+		{"bridge", `{"on":false}`, device.ByGoogle},
+	} {
+		req, _ := http.NewRequest("POST", srv.URL+"/api/devices/light-01/command", strings.NewReader(c.body))
+		req.Header.Set("Authorization", "Bearer "+c.token)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		d, _ := hub.Get("light-01")
+		if res.StatusCode != 202 || d.Changed == nil || d.Changed.By != c.by {
+			t.Fatalf("token %q: HTTP %d, changed %+v; want by %q", c.token, res.StatusCode, d.Changed, c.by)
+		}
+	}
+}
+
+func TestEventsStartWithHello(t *testing.T) {
+	hub := device.NewHub()
+	hub.Put(device.Device{ID: "pc", Kind: device.KindSwitch, Online: true}, nil)
+	srv := httptest.NewServer((&Server{Hub: hub, Token: "t", UI: "abc123", Log: quiet()}).Handler())
+	defer srv.Close()
+	res := get(t, srv.URL+"/api/events", "t")
+	defer res.Body.Close() // before srv.Close, which waits for the stream to end
+	r := bufio.NewReader(res.Body)
+	var lines []string
+	for len(lines) < 5 {
+		l, err := r.ReadString('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines = append(lines, strings.TrimSpace(l))
+	}
+	want := []string{"event: hello", `data: {"ui":"abc123"}`, "", "event: device"}
+	for i, w := range want {
+		if lines[i] != w {
+			t.Fatalf("line %d: %q, want %q (all: %q)", i, lines[i], w, lines)
+		}
 	}
 }
