@@ -1,6 +1,6 @@
 // @ts-check
 // What every control shares: which kind a device is, whether it can take a
-// command now, and the words for a command on its way or a past change.
+// command now, and the words for a past change.
 
 import { hm } from './dom.js';
 
@@ -24,18 +24,6 @@ export function kindOf(id) {
 export function kind(store, id) {
   if (id.startsWith('feeder')) return 'feeder';
   return store.devices.get(id)?.kind ?? kindOf(id);
-}
-
-/**
- * Words for an on/off command in flight. While a command is pending the
- * server already shows the asked-for state (sHome, the feeder), so a command
- * from elsewhere (voice) is read from the state shown.
- * @param {Progress} p @param {boolean} shownOn
- */
-export function waitWord(p, shownOn) {
-  if (p.slow) return '기다리는 중'; // the wallpad takes 7 to 12 seconds, now and then more
-  const on = p.want && p.want.on !== undefined ? p.want.on : shownOn;
-  return on ? '켜는 중' : '끄는 중';
 }
 
 const DAYS_AGO = ['', '어제 ', '그제 '];
