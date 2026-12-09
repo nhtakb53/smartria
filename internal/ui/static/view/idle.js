@@ -1,9 +1,13 @@
 // @ts-check
 // The idle screen (2026-12-09 "대기화면은 사진이랑 시계가 메인이되고
-// 넘어갈수있게"): after two minutes with no touch, a photo fills the screen
-// with a big clock and the date over it. The photos change on their own
-// every 30 seconds; a swipe left or right turns to the next or the last one;
-// a tap goes back to the buttons, and that tap presses nothing.
+// 넘어갈수있게", "3명있는거", "시계랑 날짜좀 크게"): after two minutes with no
+// touch, a picture fills the screen with a big clock and the date over it.
+// With several pictures they change on their own every 30 seconds, and a
+// swipe left or right turns to the next or the last one; a tap goes back to
+// the buttons, and that tap presses nothing.
+//
+// On a light picture (the family picture on its cream ground) the clock is
+// dark ink standing free on the left; on a photo it sits on a charcoal card.
 //
 // Photos (1024x600) come from the server's settings folder by token
 // (/api/photos), like the pictures on the buttons. Without photos the idle
@@ -93,6 +97,7 @@ export function startIdle(root, token, forced) {
       const next = imgs[1 - front];
       next.src = url;
       await next.decode().catch(() => {});
+      root.classList.toggle('light', light(next));
       next.classList.add('shown');
       imgs[front].classList.remove('shown');
       front = 1 - front;
@@ -101,6 +106,23 @@ export function startIdle(root, token, forced) {
     const before = all[(at - 1 + all.length) % all.length];
     trim([name, after, before]);
     load(after).catch(() => {}); // ready for the next turn
+  }
+
+  /** Whether the left part of the picture, under the clock, is light. @param {HTMLImageElement} img */
+  function light(img) {
+    try {
+      const c = document.createElement('canvas');
+      c.width = 32;
+      c.height = 19;
+      const g = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
+      g.drawImage(img, 0, 0, 32, 19);
+      const d = g.getImageData(0, 0, 13, 19).data;
+      let sum = 0;
+      for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+      return sum / (d.length / 4) > 170;
+    } catch (e) {
+      return false;
+    }
   }
 
   function clock() {
