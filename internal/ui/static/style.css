@@ -141,16 +141,20 @@ button.lost { cursor: default; }
   background: var(--tile); border-radius: 14px; color: var(--notice); font-size: 16px;
 }
 
-/* ---- the idle screen: a photo, the clock and the date (view/idle.js) -------- */
+/* ---- the idle screen: a picture, the clock and the date (view/idle.js) ------ */
 .idle { position: fixed; z-index: 5; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; background: var(--base); touch-action: none; cursor: pointer; }
 .idle .photo { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.2s ease; }
 .idle .photo.shown { opacity: 1; }
-/* a plain charcoal card under the clock keeps it readable on any photo */
-.idle-clock { position: absolute; left: 22px; bottom: 22px; display: flex; flex-direction: column; margin: 0; padding: 8px 24px 14px; border-radius: 20px; background: rgba(27, 28, 26, .64); }
-.idle-time { font-size: 112px; font-weight: 600; line-height: 1.05; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.idle-date { margin-top: 2px; color: var(--muted); font-size: 24px; }
-.night .idle .photo { filter: brightness(.5); }
-.night .idle-clock { color: var(--muted); }
+/* on a photo: a plain charcoal card under the clock keeps it readable */
+.idle-clock { position: absolute; left: 22px; bottom: 22px; display: flex; flex-direction: column; margin: 0; padding: 6px 26px 16px; border-radius: 22px; background: rgba(27, 28, 26, .64); }
+.idle-time { font-size: 136px; font-weight: 600; line-height: 1.05; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.idle-date { margin-top: 2px; color: var(--muted); font-size: 32px; font-weight: 600; letter-spacing: -.02em; }
+/* on a light picture (the family picture's cream): dark ink in the empty left part */
+.idle.light { background: var(--cream); }
+.idle.light .idle-clock { top: 0; bottom: 0; left: 0; width: 41%; justify-content: center; align-items: center; padding: 0 0 12px; background: none; border-radius: 0; color: var(--feed); }
+.idle.light .idle-time { font-size: 146px; }
+.idle.light .idle-date { color: var(--feed-muted); font-size: 36px; }
+.night .idle { filter: brightness(.55); }
 
 /* ---- tablets and phones ------------------------------------------------------ */
 @media (max-width: 870px) {
@@ -193,8 +197,8 @@ button.lost { cursor: default; }
   .main h2 { font-size: 23px; }
   .climate-room header { align-items: flex-start; }
   .climate-room:not(.main) .heat-readout { flex-direction: column; align-items: flex-end; }
-  .idle-time { font-size: 72px; }
-  .idle-date { font-size: 18px; }
+  .idle-time, .idle.light .idle-time { font-size: 72px; }
+  .idle-date, .idle.light .idle-date { font-size: 18px; }
 }
 
 /* ---- Nest Hub (1024x600) and wider: everything at least 64px ---------------- */
