@@ -32,18 +32,10 @@ const go = async (q) => { await send('Page.navigate', { url: base + q }); await 
 const log = (...a) => console.log(...a);
 // a lamp by its aria-label ("거실 식탁 불"): press it, or read it
 const lamp = (name, press) => ev(`(() => {
-  const b = [...document.querySelectorAll('.lamp:not(.planned)')].find(b => b.getAttribute('aria-label') === ${JSON.stringify(name)});
+  const b = [...document.querySelectorAll('.lamp')].find(b => b.getAttribute('aria-label') === ${JSON.stringify(name)});
   if (!b) return 'none';
   if (${!!press}) b.click();
   return b.className + ' | checked=' + b.getAttribute('aria-checked') + ' | ' + b.textContent.trim();
-})()`);
-// a room's all-lamps button: press it, or read it
-const all = (room, press) => ev(`(() => {
-  const c = [...document.querySelectorAll('.climate-room')].find(c => c.querySelector('h2').textContent === ${JSON.stringify(room)});
-  const b = c && c.querySelector('.all-lamps');
-  if (!b) return 'none';
-  if (${!!press}) b.click();
-  return b.className + ' | ' + b.textContent;
 })()`);
 const heat = (room) => ev(`(() => { const c = [...document.querySelectorAll('.climate-room')].find(c => c.querySelector('h2').textContent === ${JSON.stringify(room)}); return c.querySelector('.heat-readout').textContent; })()`);
 // the fan row: pressed speed (*), waiting (~), timer
@@ -71,10 +63,9 @@ await send('Page.enable');
 await send('Runtime.enable');
 await size(1024, 600, false);
 
-await go('/ui/?night=0#t=demo');
+await go('/ui/?night=0&idle=0#t=demo');
 log('errors on load:', errs.length ? errs : 'none');
 log('rooms:', await ev(`[...document.querySelectorAll('.band')].map(b => [...b.querySelectorAll('h2')].map(h => h.textContent).join('+')).join(' / ')`), '| side:', await ev(`[...document.querySelectorAll('aside .card')].map(c => c.getAttribute('aria-label') || c.querySelector('h2').textContent).join(',')`));
-log('planned:', await ev(`[...document.querySelectorAll('.planned')].map(p => p.textContent).join(', ')`));
 log('buttons:', await sizes());
 log('scroll:', await ev(`[document.documentElement.scrollWidth, document.documentElement.scrollHeight].join('x')`));
 await shot('t0-start');
@@ -82,17 +73,10 @@ await shot('t0-start');
 // 1. a lamp: "켜는 중" in place of its name, then on
 log('거실 식탁 불 tap:', await lamp('거실 식탁 불', true));
 await sleep(300);
-log('after 0.3s:', await lamp('거실 식탁 불'), '| 거실 all (one lamp busy):', await all('거실'));
+log('after 0.3s:', await lamp('거실 식탁 불'));
 await shot('t1-pending');
 await sleep(3500);
 log('after 3.8s:', await lamp('거실 식탁 불'));
-
-// 1b. the room button: some on, so it turns the lit ones off
-await all('거실', true);
-await sleep(300);
-log('거실 all after 0.3s:', await all('거실'), '| 거실 불:', await lamp('거실 거실 불'));
-await sleep(3500);
-log('거실 all after 3.8s:', await all('거실'), '| 거실 불:', await lamp('거실 거실 불'));
 
 // 2. a light that never takes (demo -fail light-08): back, and a notice
 await lamp('주방 베란다 불', true);
@@ -141,7 +125,7 @@ log('feeder tapped again while resting:', await feeder());
 await shot('t5-feeder');
 
 // 6. wrong token
-await go('/ui/?night=0#t=wrong');
+await go('/ui/?night=0&idle=0#t=wrong');
 await sleep(1500);
 log('bad token banner:', await ev(`document.getElementById('banner').textContent`), '| toast:', await toast());
 await shot('t6-badtoken');
@@ -150,13 +134,31 @@ await ev(`localStorage.setItem('smartria.token', 'demo')`);
 // 7. other sizes, night
 for (const [w, h, mobile] of [[390, 844, true], [800, 1280, false], [2560, 1300, false]]) {
   await size(w, h, mobile);
-  await go('/ui/?night=0#t=demo');
+  await go('/ui/?night=0&idle=0#t=demo');
   log(w + 'x' + h + ':', await sizes(), '| zoom', await ev(`document.body.style.zoom || 1`));
   await shot('t7-' + w + 'x' + h);
 }
 await size(1024, 600, false);
-await go('/ui/?night=1#t=demo');
+await go('/ui/?night=1&idle=0#t=demo');
 await shot('t8-night');
+
+// 9. the idle screen (demo -photos): a swipe turns the photo, a tap goes back and presses nothing
+await go('/ui/?night=0&idle=1#t=demo');
+await sleep(1500);
+const photo = () => ev(`(document.querySelector('#idle .photo.shown') || {}).src || ''`);
+const swipe = (x0, x1) => ev(`(() => { const el = document.getElementById('idle');
+  const p = (t, x) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: 300, pointerId: 1 }));
+  p('pointerdown', ${x0}); p('pointerup', ${x1}); })()`);
+const first = await photo();
+log('idle:', await ev(`[!document.getElementById('idle').hidden, document.querySelector('.idle-time').textContent, document.querySelector('.idle-date').textContent].join(' | ')`), '| photo', first ? 'yes' : 'none');
+await shot('t9-idle');
+await swipe(700, 400);
+await sleep(1500);
+log('idle swipe left: new photo', (await photo()) !== first, '| still idle', await ev(`!document.getElementById('idle').hidden`));
+const lit = await ev(`document.querySelectorAll('.lamp[aria-checked="true"]').length`);
+await swipe(120, 122);
+await sleep(500);
+log('idle tap: gone', await ev(`document.getElementById('idle').hidden`), '| lamps unchanged', (await ev(`document.querySelectorAll('.lamp[aria-checked="true"]').length + document.querySelectorAll('.lamp.busy').length`)) === lit);
 
 log('errors total:', errs.length ? errs : 'none');
 ws.close();

@@ -6,8 +6,6 @@
 
 const FILES = /** @type {Record<string, string>} */ ({
   lamp: 'ink-lamp.webp', // a lit lamp
-  ac: 'ink-ac.webp',
-  purifier: 'ink-purifier.webp',
   feed: 'ink-feed.webp', // waiting by the empty bowl
   fed: 'ink-fed.webp', // a full bowl, just after feeding
   family: 'family-dashboard.webp',

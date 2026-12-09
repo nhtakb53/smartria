@@ -179,6 +179,7 @@ func run(envPath, cfgDir string, log *slog.Logger) error {
 		Home:    func() ([]byte, error) { return os.ReadFile(homePath) },
 		UI:      ui.Version(),
 		Art:     os.DirFS(filepath.Join(cfgDir, "screen")),
+		Photos:  os.DirFS(filepath.Join(cfgDir, "screen", "photos")),
 		Log:     log.With("src", "web"),
 	}
 	mux := http.NewServeMux()
