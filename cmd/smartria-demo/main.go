@@ -27,19 +27,21 @@ import (
 )
 
 // home is the room layout the screen draws; the real server reads it from
-// ~/.config/smartria/home.json. "at" places a room on the floor plan grid as
-// [column, row, width, height].
+// ~/.config/smartria/home.json. "planned" lists things the home has that
+// smartria does not reach yet; the screen draws them as dashed outlines.
 var home = map[string]any{
-	"plan": map[string]int{"cols": 12, "rows": 9},
 	"rooms": []map[string]any{
-		{"id": "main", "name": "안방", "devices": []string{"light-04", "heater-03"}, "at": []int{0, 0, 4, 5}},
-		{"id": "living", "name": "거실", "devices": []string{"light-01", "light-02", "light-03", "heater-01"}, "at": []int{4, 0, 5, 5}},
-		{"id": "room2", "name": "작은방", "devices": []string{"light-05", "heater-04"}, "at": []int{9, 0, 3, 5}},
-		{"id": "room3", "name": "서재", "devices": []string{"light-06", "heater-05"}, "at": []int{0, 5, 4, 4}},
-		{"id": "kitchen", "name": "주방", "devices": []string{"light-07", "light-08", "fan-01"}, "at": []int{4, 5, 8, 4}},
+		{"id": "living", "name": "거실", "devices": []string{"light-01", "light-02", "light-03", "heater-01"},
+			"planned": []map[string]string{{"kind": "light", "name": "현관"}, {"kind": "ac"}, {"kind": "purifier"}, {"kind": "camera", "name": "카메라"}}},
+		{"id": "main", "name": "안방", "devices": []string{"light-04", "heater-03"}, "planned": []map[string]string{{"kind": "ac"}}},
+		{"id": "room2", "name": "작은방", "devices": []string{"light-05", "heater-04"}, "planned": []map[string]string{{"kind": "ac"}}},
+		{"id": "room3", "name": "서재", "devices": []string{"light-06", "heater-05"}},
+		{"id": "kitchen", "name": "주방", "devices": []string{"light-07", "light-08", "fan-01"}},
+		{"id": "utility", "name": "다용도실", "devices": []string{}, "planned": []map[string]string{{"kind": "washer"}, {"kind": "dryer"}}},
 	},
 	"favorites": []string{"feeder-5"},
 	"hidden":    []string{"pc"}, // still served to voice and the API, just not drawn
+	"labels":    map[string]string{"feeder-5": "밥 주기"},
 	"night":     map[string]string{"from": "22:00", "to": "07:00"},
 }
 
@@ -137,10 +139,13 @@ func main() {
 	failIDs := flag.String("fail", "light-08", "comma-separated device ids whose commands never take")
 	homeFile := flag.String("home", "", "a home.json to use instead of the built-in rooms")
 	uiVersion := flag.String("ui", ui.Version(), "the screen version sent in hello (change it to see an open screen reload)")
+	artDir := flag.String("art", "", "a folder of screen pictures (ink-lamp.webp, family-dashboard.webp …) for /api/art; none: plain icons")
+	timerUnit := flag.Duration("minute", time.Minute, "how long a timer minute lasts (shorter to watch a fan timer end)")
 	flag.Parse()
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 
 	hub := device.NewHub()
+	device.SetTimerUnit(hub, *timerUnit)
 	f := &fake{hub: hub, fail: map[string]bool{}}
 	for _, id := range strings.Split(*failIDs, ",") {
 		if id = strings.TrimSpace(id); id != "" {
@@ -156,7 +161,11 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /ui/", ui.Handler())
-	mux.Handle("/", (&web.Server{Hub: hub, Token: "bridge-demo", Screens: []string{"demo"}, Home: homeJSON, UI: *uiVersion, Log: log}).Handler())
+	api := &web.Server{Hub: hub, Token: "bridge-demo", Screens: []string{"demo"}, Home: homeJSON, UI: *uiVersion, Log: log}
+	if *artDir != "" {
+		api.Art = os.DirFS(*artDir)
+	}
+	mux.Handle("/", api.Handler())
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/ui/#t=demo", http.StatusFound)
 	})

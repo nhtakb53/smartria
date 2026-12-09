@@ -25,30 +25,19 @@ export function deg(t) {
   return t === undefined || t === null ? '–' : Math.round(t) + '°';
 }
 
-/**
- * Turns a long press into an action, for things that must not happen by a
- * brush of the hand (the feeder).
- * @param {HTMLElement} el
- * @param {number} ms
- * @param {() => boolean} allowed
- * @param {() => void} fire
- */
-export function holdToAct(el, ms, allowed, fire) {
-  /** @type {ReturnType<typeof setTimeout> | undefined} */
-  let t;
-  const cancel = () => {
-    clearTimeout(t);
-    el.classList.remove('holding');
-  };
-  el.addEventListener('pointerdown', (e) => {
-    if (!allowed()) return;
-    e.preventDefault();
-    el.classList.add('holding');
-    t = setTimeout(() => {
-      el.classList.remove('holding');
-      fire();
-    }, ms);
-  });
-  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(ev, cancel);
-  el.addEventListener('contextmenu', (e) => e.preventDefault());
+/** "14:05". @param {Date} t */
+export function hm(t) {
+  return String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+}
+
+/** An icon from the page's own symbols (index.html). @param {string} name */
+export function icon(name) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'ic');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(NS, 'use');
+  use.setAttribute('href', '#' + name);
+  svg.append(use);
+  return svg;
 }

@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/nhtakb53/smartria/internal/device"
 )
@@ -149,6 +150,59 @@ func TestEventsStartWithHello(t *testing.T) {
 	for i, w := range want {
 		if lines[i] != w {
 			t.Fatalf("line %d: %q, want %q (all: %q)", i, lines[i], w, lines)
+		}
+	}
+}
+
+func TestTimer(t *testing.T) {
+	hub := device.NewHub()
+	hub.Put(device.Device{ID: "fan-01", Kind: device.KindFan, Online: true, State: device.State{On: true, Speed: device.SpeedMedium}}, switcher{hub})
+	srv := httptest.NewServer((&Server{Hub: hub, Token: "bridge", Screens: []string{"hub"}, Log: quiet()}).Handler())
+	defer srv.Close()
+	post := func(id, body string) int {
+		req, _ := http.NewRequest("POST", srv.URL+"/api/devices/"+id+"/timer", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer hub")
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	if code := post("fan-01", `{"minutes":30}`); code != 202 {
+		t.Fatalf("set: HTTP %d", code)
+	}
+	if d, _ := hub.Get("fan-01"); d.Timer == nil || d.Timer.Minutes != 30 {
+		t.Fatalf("timer after set: %+v", d.Timer)
+	}
+	if code := post("fan-01", `{"minutes":0}`); code != 202 {
+		t.Fatalf("remove: HTTP %d", code)
+	}
+	if d, _ := hub.Get("fan-01"); d.Timer != nil {
+		t.Fatalf("timer after remove: %+v", d.Timer)
+	}
+	if code := post("fan-01", `{"minutes":9999}`); code != 400 {
+		t.Fatalf("too long: HTTP %d; want 400", code)
+	}
+	if code := post("nope", `{"minutes":30}`); code != 404 {
+		t.Fatalf("unknown: HTTP %d; want 404", code)
+	}
+}
+
+func TestArt(t *testing.T) {
+	art := fstest.MapFS{"ink-lamp.webp": {Data: []byte("RIFF")}}
+	srv := httptest.NewServer((&Server{Hub: device.NewHub(), Token: "t", Art: art, Log: quiet()}).Handler())
+	defer srv.Close()
+	if res := get(t, srv.URL+"/api/art/ink-lamp.webp", ""); res.StatusCode != 401 {
+		t.Fatalf("without a token: HTTP %d; want 401", res.StatusCode)
+	}
+	res := get(t, srv.URL+"/api/art/ink-lamp.webp", "t")
+	if res.StatusCode != 200 || res.Header.Get("Content-Type") != "image/webp" {
+		t.Fatalf("picture: HTTP %d, %q", res.StatusCode, res.Header.Get("Content-Type"))
+	}
+	for _, name := range []string{"missing.webp", "..%2Fsmartria.env", "home.json"} {
+		if res := get(t, srv.URL+"/api/art/"+name, "t"); res.StatusCode != 404 {
+			t.Fatalf("%s: HTTP %d; want 404", name, res.StatusCode)
 		}
 	}
 }

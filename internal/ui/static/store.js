@@ -8,10 +8,12 @@ import { openStream } from './sse.js';
 /**
  * @typedef {{on: boolean, current?: number, target?: number, min?: number, max?: number, speed?: string}} State
  * @typedef {{at: string, by?: string}} Change  when the state last changed while the server was up; by: "screen", "google" or empty (the wallpad, the device's own app)
- * @typedef {{id: string, kind: string, name: string, online: boolean, pending: boolean, state: State, changed?: Change}} Device
+ * @typedef {{until: string, minutes: number}} Timer  an off timer the server keeps (the wallpad has none for the fan)
+ * @typedef {{id: string, kind: string, name: string, online: boolean, pending: boolean, state: State, changed?: Change, timer?: Timer}} Device
  * @typedef {{on?: boolean, target?: number, speed?: string}} Command
- * @typedef {{id: string, name: string, devices: string[], at?: number[]}} Room  at: [column, row, width, height] on the plan grid
- * @typedef {{rooms: Room[], favorites: string[], hidden?: string[], plan?: {cols: number, rows: number}, night?: {from: string, to: string}}} Home  hidden: device ids never drawn
+ * @typedef {{kind: string, name?: string}} Planned  a device the home has that smartria does not reach yet (kind: light, ac, purifier, camera, washer, dryer …)
+ * @typedef {{id: string, name: string, devices: string[], planned?: Planned[]}} Room
+ * @typedef {{rooms: Room[], favorites: string[], hidden?: string[], labels?: Record<string, string>, night?: {from: string, to: string}}} Home  hidden: device ids never drawn; labels: words on a device's button in place of its name
  * @typedef {{cmd: Command, at: number, seenPending: boolean}} Want
  */
 
@@ -119,6 +121,33 @@ export class Store {
     } catch (e) {
       this.wants.delete(id);
       this.notice(this.name(id) + ': 명령을 보내지 못했어요');
+      this.emit([id]);
+    }
+  }
+
+  /**
+   * Sets the device's off timer, or removes it (minutes 0). With a speed, a
+   * fan that is off starts at that speed; that start is followed like any
+   * other command.
+   * @param {string} id @param {number} minutes @param {string} [speed]
+   */
+  async timer(id, minutes, speed) {
+    const d = this.devices.get(id);
+    const starting = !!speed && !!d && !d.state.on;
+    if (starting) {
+      this.wants.set(id, { cmd: { speed }, at: Date.now(), seenPending: false });
+      this.emit([id]);
+    }
+    try {
+      const r = await this.api('/api/devices/' + encodeURIComponent(id) + '/timer', {
+        method: 'POST',
+        body: JSON.stringify({ minutes, speed: starting ? speed : '' }),
+      });
+      const w = this.wants.get(id);
+      if (starting && w && r.device && r.device.pending) w.seenPending = true;
+    } catch (e) {
+      if (starting) this.wants.delete(id);
+      this.notice(this.name(id) + ': 타이머를 맞추지 못했어요');
       this.emit([id]);
     }
   }

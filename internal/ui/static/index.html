@@ -11,28 +11,22 @@
 <script type="module" src="app.js"></script>
 </head>
 <body>
-<header class="top">
-  <p class="clock"><b id="time">--:--</b><span id="date"></span></p>
-  <ul class="summary" id="summary" aria-label="집 상태 요약"></ul>
-  <p class="conn" id="conn">연결 중</p>
-</header>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="bulb" viewBox="0 0 24 24"><path d="M9 15c0-2-3-3-3-6a6 6 0 1 1 12 0c0 3-3 4-3 6m-6 2h6m-5 3h4"/></symbol>
+  <symbol id="snow" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/></symbol>
+  <symbol id="breeze" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M9 8h6M9 11.5h6M9 15h6"/></symbol>
+  <symbol id="camera" viewBox="0 0 24 24"><path d="M5 20h14M8 17h8l1-5H7l1 5Z"/><circle cx="12" cy="8" r="5"/><circle cx="12" cy="8" r="1.4"/></symbol>
+  <symbol id="plug" viewBox="0 0 24 24"><path d="M9 3v5m6-5v5M6 8h12v3a6 6 0 0 1-12 0zm6 9v4"/></symbol>
+  <symbol id="bowl" viewBox="0 0 24 24"><path d="M3 11.5h18c0 4.4-4 7.5-9 7.5s-9-3.1-9-7.5zM8 8h.1M12 6.5h.1M16 8h.1"/></symbol>
+  <symbol id="washer" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="3"/><circle cx="12" cy="14" r="4.4"/><path d="M7.5 5.5h3m5 0h1m-8.3 8.8q1.8-1.5 3.5 0t3.5 0"/></symbol>
+  <symbol id="dryer" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="3"/><circle cx="12" cy="14" r="4.4"/><path d="M7.5 5.5h3m5 0h1m-5.8 10.3q-1-1 .1-2.2m2 2.2q-1-1 .1-2.2"/></symbol>
+</svg>
 <p class="banner" id="banner" role="alert" hidden></p>
-<main class="body">
-  <section class="plan" id="plan" aria-label="집 평면. 전등을 누르면 켜고 꺼요. 방을 누르면 그 방 난방이 오른쪽에 나와요"></section>
-  <aside class="panel">
-    <section class="room" id="room" aria-live="polite"></section>
-    <section class="always" id="always" aria-label="자주 쓰는 것"></section>
-  </aside>
+<main class="dashboard" id="dashboard">
+  <div class="rooms" id="rooms"></div>
+  <aside id="side"></aside>
 </main>
 <p class="toast" id="toast" role="status" hidden></p>
-<div class="idle" id="idle" hidden>
-  <div class="idle-text">
-    <b id="idle-time">--:--</b>
-    <span id="idle-date"></span>
-    <ul class="summary" id="idle-summary"></ul>
-  </div>
-  <div class="plan mini" id="idle-plan" inert></div>
-</div>
 <noscript>이 화면은 자바스크립트가 필요합니다.</noscript>
 </body>
 </html>
