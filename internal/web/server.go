@@ -10,7 +10,10 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"mime"
 	"net/http"
+	"path"
+	"regexp"
 	"strings"
 	"time"
 
@@ -29,7 +32,12 @@ type Server struct {
 	Home func() ([]byte, error)
 	// UI is the version of the screen files (ui.Version). It opens every event
 	// stream as a hello event, so an open screen reloads itself after a deploy.
-	UI  string
+	UI string
+	// Art holds the screen's pictures (the family picture, the dog stickers on
+	// the buttons), served by token at /api/art/{name}. They stay out of the
+	// public repo and out of the open /ui/ files. Nil: none, the screen draws
+	// plain icons.
+	Art fs.FS
 	Log *slog.Logger
 }
 
@@ -39,7 +47,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/home", s.auth(s.home))
 	mux.HandleFunc("GET /api/devices", s.auth(s.devices))
 	mux.HandleFunc("POST /api/devices/{id}/command", s.auth(s.command))
+	mux.HandleFunc("POST /api/devices/{id}/timer", s.auth(s.timer))
 	mux.HandleFunc("GET /api/events", s.auth(s.events))
+	mux.HandleFunc("GET /api/art/{name}", s.auth(s.art))
 	return mux
 }
 
@@ -145,6 +155,53 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request) {
 	s.Log.Info("명령 받음", "device", id, "cmd", string(body), "from", r.RemoteAddr)
 	d, _ := s.Hub.Get(id)
 	writeJSON(w, http.StatusAccepted, map[string]any{"ok": true, "device": d})
+}
+
+// timer sets or removes a device's off timer: {"minutes": 30, "speed": "medium"}.
+// minutes 0 removes it; speed, if given, starts a device that is off.
+func (s *Server) timer(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	var body struct {
+		Minutes int    `json:"minutes"`
+		Speed   string `json:"speed"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad json: " + err.Error()})
+		return
+	}
+	err := s.Hub.SetTimer(id, body.Minutes, body.Speed, sender(r))
+	switch {
+	case errors.Is(err, device.ErrUnknownDevice):
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "unknown device " + id})
+		return
+	case err != nil:
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	s.Log.Info("타이머", "device", id, "minutes", body.Minutes, "speed", body.Speed, "from", r.RemoteAddr)
+	d, _ := s.Hub.Get(id)
+	writeJSON(w, http.StatusAccepted, map[string]any{"ok": true, "device": d})
+}
+
+// artName is what /api/art serves: plain file names, no folders.
+var artName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*\.(webp|png|jpg)$`)
+
+// art serves one picture from Art.
+func (s *Server) art(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	if s.Art == nil || !artName.MatchString(name) {
+		http.NotFound(w, r)
+		return
+	}
+	b, err := fs.ReadFile(s.Art, name)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", mime.TypeByExtension(path.Ext(name)))
+	// pictures change rarely; private: only this browser keeps them
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	_, _ = w.Write(b)
 }
 
 // events streams device changes as Server-Sent Events, starting with a snapshot.

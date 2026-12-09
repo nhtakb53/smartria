@@ -1,412 +1,301 @@
-/* smartria dashboard. Base size 1024x600 (Nest Hub), also phone portrait.
-   The flat is drawn as a floor plan that fills the screen: walls are the gaps
-   between rooms, a lit room's floor is lit, and a heated room warms from the
-   floor up. Everything that can be pressed is a raised tile with an edge, at
-   least 64px, so it reads as a button from across the room; nothing else
-   looks like one. One warm hue (tungsten) tints every neutral; heat is the
-   only second colour. Type: IBM Plex Sans KR, two weights. */
-
+/* Colours, type and shapes follow private/dashboard-concept/DESIGN.md
+   (2026-12-09): warm charcoal, bone text, colour only for what is on —
+   lamplight amber for lamps, cool sage for air, clay for heating. */
 :root {
-  --paper: oklch(0.17 0.010 65);
-  --paper-2: oklch(0.215 0.010 65);
-  --paper-3: oklch(0.29 0.012 65);
-  --floor: oklch(0.235 0.010 65);
-  --floor-bare: oklch(0.20 0.008 65);
-  --wall: oklch(0.80 0.012 80);
-  --rule: oklch(0.31 0.010 65);
-  --ink: oklch(0.95 0.010 85);
-  --ink-2: oklch(0.78 0.012 80);
-  --muted: oklch(0.63 0.010 75);
-  --lit: oklch(0.74 0.085 78);
-  --lit-hi: oklch(0.95 0.065 92);
-  --lit-ink: oklch(0.24 0.030 65);
-  --lamp: oklch(0.99 0.025 95);
-  --on: oklch(0.86 0.100 85);
-  --heat: oklch(0.70 0.150 40);
-  --heat-wash: oklch(0.60 0.170 35 / 0.34);
-  --warn-bg: oklch(0.33 0.070 30);
-  --warn: oklch(0.78 0.110 35);
-  --btn: oklch(0.30 0.012 65);
-  --btn-down: oklch(0.36 0.012 65);
-  --edge: oklch(0.46 0.014 70);
-  --lamp-on: oklch(0.93 0.090 90);
-  --lamp-edge: oklch(0.99 0.040 95);
-
-  --t-small: 14px;
-  --t-body: 17px;
-  --t-head: 24px;
-  --t-big: 44px;
-  --t-idle: 120px;
-
-  --s1: 4px;
-  --s2: 8px;
-  --s3: 12px;
-  --s4: 16px;
-  --s5: 24px;
-  --s6: 48px;
-
-  --tap: 64px;
-  --r: 10px;
-  --font: "Plex KR", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", sans-serif;
-}
-
-* { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { height: 100%; overflow-x: clip; }
-body {
-  background: var(--paper);
+  color-scheme: dark;
+  --base: #1b1c1a;       /* canvas: warm charcoal, never navy or pure black */
+  --panel: #262724;      /* room cards, a step above the canvas */
+  --tile: #393a35;       /* a button at rest (off): clearly lighter than its card */
+  --hairline: #31322e;   /* card edges */
+  --line: #4b4c46;       /* stronger rule, placeholder outline */
+  --ink: #eeebe3;        /* bone, in place of white */
+  --muted: #b7b5ab;
+  --faint: #8d8b82;
+  --off: #66655f;        /* cannot be pressed */
+  --warm: #ffd994;       /* a lit lamp: the brightest colour on screen */
+  --warm-tile: #5a4a2b;
+  --warm-line: #8a7346;
+  --warm-glow: rgba(255, 204, 120, .16);
+  --sage: #c4e1d6;       /* air on (fan, air conditioner, purifier) */
+  --sage-tile: #2f4540;
+  --sage-line: #4c6b63;
+  --heat: #e3a385;       /* floor heating, shown only */
+  --feed: #3a3127;       /* the feed button continues the picture's cream */
+  --feed-tile: #e7d9c0;
+  --feed-muted: #6e6253;
+  --cream: #f1e6d3;      /* the family picture's own background */
+  --notice: #d7a27f;     /* trouble, in words; never red */
+  font: 16px/1.3 "Plex KR", "Noto Sans KR", "Malgun Gothic", sans-serif;
   color: var(--ink);
-  font-family: var(--font);
-  font-size: var(--t-body);
-  font-weight: 400;
-  line-height: 1.35;
-  overflow: hidden;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  background: var(--base);
 }
-/* fixed rows: a hidden banner must not move the body into its auto row */
-.top { grid-row: 1; }
-.banner { grid-row: 2; }
-.body { grid-row: 3; }
-button, output { font: inherit; color: inherit; background: none; border: 0; }
-button { cursor: pointer; touch-action: manipulation; text-align: left; }
-button:disabled { cursor: not-allowed; }
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-ul { list-style: none; }
-[hidden] { display: none !important; }
-.ic { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-
-/* ---- top line ---------------------------------------------------------- */
-.top {
-  display: flex;
-  align-items: baseline;
-  gap: var(--s5);
-  padding: var(--s2) var(--s4) var(--s2);
+* { box-sizing: border-box; }
+body { margin: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+h2, dl, dt, dd { margin: 0; }
+h2 { font-size: 21px; font-weight: 600; letter-spacing: -.04em; }
+button {
+  min-width: 0; min-height: 44px; padding: 0 10px;
+  font: inherit; color: var(--ink); background: var(--tile);
+  border: 1px solid transparent; border-radius: 12px;
+  cursor: pointer; touch-action: manipulation;
+  transition: transform .08s ease-out;
 }
-.clock { display: flex; align-items: baseline; gap: var(--s3); flex: none; }
-.clock b { font-size: var(--t-head); font-weight: 600; font-variant-numeric: tabular-nums; }
-.clock span { color: var(--muted); font-size: var(--t-small); }
-/* the clock's size: what is on should read from across the room (원칙 1) */
-.summary { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s5); flex: 1; color: var(--muted); font-size: var(--t-head); line-height: 1.2; }.summary li { white-space: nowrap; }
-.summary li.on { color: var(--ink); }
-.summary li.k-warn { color: var(--warn); }
-.conn { color: var(--muted); font-size: var(--t-small); flex: none; }
-.conn:not(.ok) { color: var(--warn); }
+button:focus-visible { outline: 2px solid var(--warm); outline-offset: -3px; }
+/* pressed: a little smaller and lighter, back as soon as the finger lifts */
+button:enabled:active { filter: brightness(1.16); transform: scale(.97); }
+button:disabled { cursor: default; }
+button small { color: var(--muted); font-size: 12px; }
+[hidden], .symbols { display: none !important; }
+.ic { width: 23px; height: 23px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
-.banner {
-  margin: 0 var(--s3) var(--s2);
-  padding: var(--s2) var(--s3);
-  border-radius: var(--r);
-  background: var(--warn-bg);
-  color: var(--ink);
+.dashboard {
+  display: grid; grid-template-columns: minmax(0, 2.8fr) minmax(212px, .94fr);
+  gap: 8px; padding: 7px; min-height: 100vh; min-height: 100dvh;
 }
+.no-side .dashboard { grid-template-columns: minmax(0, 1fr); }
+.card { min-width: 0; background: var(--panel); border: 1px solid var(--hairline); border-radius: 18px; }
 
-/* ---- body: the plan fills the left, the chosen room on the right -------- */
-.body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 344px;
-  gap: var(--s3);
-  padding: 0 var(--s3) var(--s3);
-  min-height: 0;
+/* ---- the right-hand column: picture + feed, then the dining room ---------- */
+aside { grid-column: 2; grid-row: 1; display: grid; grid-template-rows: minmax(0, 1.55fr) minmax(180px, 1fr); gap: 8px; min-width: 0; }
+aside.alone { grid-template-rows: minmax(0, 1fr); }
+.feeder { display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; }
+.feeder.no-portrait { grid-template-rows: minmax(0, 1fr); }
+.portrait { display: grid; place-items: center; min-height: 0; background: var(--cream); }
+.portrait img { width: 100%; height: 100%; min-height: 0; max-height: 44vh; object-fit: contain; }
+.feed-action {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  min-height: 66px; border-radius: 0; background: var(--feed-tile); color: var(--feed);
+  font-size: 19px; font-weight: 600; letter-spacing: -.035em;
 }
+.feed-art { width: auto; height: 56px; object-fit: contain; flex: none; }
+.feed-action .ic { width: 34px; height: 34px; }
+.feed-action:disabled { background: var(--sage-tile); color: var(--sage); }
+.feed-action:disabled .last { color: var(--muted); }
+.feed-action:focus-visible { outline-color: var(--feed); }
+.feed-words { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; }
+.feed-words .last { color: var(--feed-muted); font-size: 13px; font-weight: 400; letter-spacing: 0; }
+.dining { display: flex; flex-direction: column; padding: 15px 16px 8px; }
+.laundry { display: grid; flex: 1; grid-auto-rows: 1fr; }
+.laundry > div { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: center; gap: 2px 6px; }
+.laundry > div + div { border-top: 1px solid var(--line); }
+.laundry dt, .laundry dd { display: flex; align-items: center; gap: 6px; }
+.laundry dt { font-size: 15px; }
+.laundry dt .ic { color: var(--muted); }
+.laundry dd { justify-content: flex-end; color: var(--ink); font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.laundry dd.soon { color: var(--faint); font-size: 14px; font-weight: 400; }
 
-/* a raised tile: the one look of everything that can be pressed */
-.fx, .all, .row.power, .step, .seg, .tile {
-  border: 1.5px solid var(--edge);
-  border-radius: var(--r);
-  background: var(--btn);
-  box-shadow: 0 3px 0 oklch(0.10 0.008 65);
+/* ---- rooms, in three bands (view/rooms.js) --------------------------------- */
+.rooms { display: flex; flex-direction: column; gap: 8px; grid-column: 1; grid-row: 1; min-width: 0; }
+.band { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.band.b1, .band.b2 { flex: 1 1 0; }
+.climate-room { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 14px; }
+.climate-room header { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.heat-readout { display: inline-flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 2px 6px; color: var(--muted); white-space: nowrap; }
+.current-temp { font-weight: 600; font-size: 16px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.heat-state { font-size: 12px; }
+.heat-readout.heating .heat-state { color: var(--heat); }
+.main h2 { font-size: 26px; }
+.main .current-temp { font-size: 20px; }
+.main .heat-state { font-size: 14px; }
+
+/* lamps: the bulb (or the lit dog) above the name, so five or six fit on a
+   row without the name breaking onto two lines */
+.lamps { display: flex; flex-wrap: wrap; gap: 6px; }
+.lamp { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 48px; line-height: 1.15; padding-inline: 4px; font-size: 15px; }
+.lamp .ic { color: var(--muted); }
+/* a lit lamp glows a little from inside: the one glow on the screen */
+.lamp[aria-checked="true"] { border-color: var(--warm-line); background: var(--warm-tile); color: var(--warm); box-shadow: inset 0 0 22px var(--warm-glow); }
+.lamp-art .lamp[aria-checked="true"] .ic { display: none; }
+.lamp-art .lamp[aria-checked="true"]::before {
+  content: ""; width: 28px; height: 28px; flex: none;
+  background: var(--lamp-art) center / contain no-repeat;
 }
-.fx:active, .all:active:not(:disabled), .row.power:active, .step:active:not(:disabled), .tile:active {
-  background: var(--btn-down);
-  box-shadow: 0 1px 0 oklch(0.10 0.008 65);
-  transform: translateY(2px);
-}
+.lamp[aria-checked="true"] .ic { color: var(--warm); }
+.all-lamps { display: inline-flex; align-items: center; justify-content: center; font-size: 15px; color: var(--muted); background: transparent; border-color: var(--line); white-space: nowrap; }
+.all-lamps.some-on { color: var(--ink); }
 
-/* ---- the plan ----------------------------------------------------------- */
-.plan {
-  --cols: 12;
-  --rows: 9;
-  display: grid;
-  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
-  gap: 4px;
-  padding: 6px;
-  background: var(--wall);
-  aspect-ratio: var(--cols) / var(--rows);
-  width: 100%;
-  min-height: 0;
-}
-.body > .plan { aspect-ratio: auto; height: 100%; }
-.plan.auto { grid-template-rows: none; grid-auto-rows: minmax(150px, 1fr); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* things still to be connected (home.json "planned"): an outline, not a button */
+.planned { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 10px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: 15px; white-space: nowrap; }
+.planned small { color: var(--faint); font-size: 11px; margin-left: auto; }
+.planned .ic { color: var(--faint); }
+.planned .button-art { filter: saturate(.5) brightness(.85); opacity: .8; }
+.lamp.planned { display: inline-flex; flex-direction: column; justify-content: center; gap: 2px; padding-inline: 4px; }
+.lamp.planned small { margin: 0; }
+.button-art { width: 30px; height: 30px; object-fit: contain; flex: none; }
+.air { display: grid; gap: 5px; }
+.extras { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 
-/* Layers inside a room, bottom up: floor, the room button (z 0), lamps (z 2),
-   words (z 3), the chosen-room frame (z 4). */
-.cell {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  grid-auto-rows: auto;
-  gap: var(--s1);
-  padding: var(--s2) var(--s3);
-  min-width: 0;
-  min-height: 0;
-  background-color: var(--floor);
-  color: var(--ink);
-}
-.cell.bare { display: block; background-color: var(--floor-bare); }
-.cell.bare .n { font-size: var(--t-small); color: var(--muted); }
-.pick { position: absolute; inset: 0; z-index: 0; }
-.pick:active { background: oklch(1 0 0 / 0.06); }
-.pick:focus-visible { outline-offset: -8px; outline-color: currentColor; }
-.cell .top, .cell .m, .cell .big { position: relative; z-index: 3; pointer-events: none; display: flex; gap: var(--s2); }
-.cell .top { justify-content: space-between; align-items: baseline; }
-.cell .n { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cell .t { color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.cell .big { align-items: center; justify-content: center; font-size: var(--t-big); font-weight: 400; font-variant-numeric: tabular-nums; }
-.cell .big.word { flex-direction: column; font-size: var(--t-head); color: var(--ink-2); white-space: nowrap; }
-.cell .big.word .ic { width: 36px; height: 36px; }
-.cell .m { flex-wrap: wrap; column-gap: var(--s3); font-size: var(--t-small); }
-.tag { display: inline-flex; align-items: center; gap: var(--s1); font-variant-numeric: tabular-nums; }
-.tag .ic { width: 18px; height: 18px; stroke-width: 1.8; }
-.tag.heat { color: var(--heat); }
-.tag.air { color: var(--ink-2); }
-.cell.sel::after { content: ""; position: absolute; inset: 0; z-index: 4; border: 4px solid var(--ink); pointer-events: none; }
-.cell.sel .top .n { margin: -2px -6px; padding: 2px 6px; border-radius: 4px; background: var(--ink); color: var(--paper); }
-.cell.lit.sel::after { border-color: var(--lit-ink); }
-.cell.lit.sel .top .n { background: var(--lit-ink); color: var(--lit-hi); }
+/* ---- a fan: 끔·2단·3단 and the timer (view/vent.js) -------------------------- */
+.vent { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 13px; }
+.vent h2 { font-size: 17px; white-space: nowrap; }
+.segments { display: grid; grid-template-columns: repeat(3, minmax(44px, 1fr)); border-radius: 12px; padding: 2px; background: var(--tile); }
+.segments button, .timer-buttons button { background: transparent; font-size: 15px; color: var(--muted); }
+.segments button[aria-pressed="true"], .timer-buttons button[aria-pressed="true"] { background: var(--sage-tile); border-color: var(--sage-line); color: var(--sage); font-weight: 600; }
+.external-speed { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.timer-state { font-size: 14px; color: var(--muted); white-space: nowrap; }
+.timer-state.set { color: var(--sage); font-weight: 600; }
+.timer-buttons { display: grid; grid-template-columns: repeat(3, minmax(44px, 1fr)); gap: 4px; }
+.timer-buttons button { background: var(--tile); }
 
-.cell.lit { background-color: var(--lit); color: var(--lit-ink); }
-.cell.lit .t, .cell.lit .tag { color: var(--lit-ink); }
-.cell.lit .tag.heat { font-weight: 600; }
-/* warmth rises from the floor only while the room is below its target */
-.cell.warming { background-image: linear-gradient(to top, var(--heat-wash), transparent 60%); }
-
-/* lamps: one tile each, pressed to switch; the floor around them opens the room */
-.fxs {
-  position: relative;
-  z-index: 2;
-  pointer-events: none;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
-  grid-auto-rows: minmax(76px, 112px);
-  justify-items: center;
-  align-content: center;
-  gap: var(--s2);
-}
-.fx {
-  position: relative;
-  pointer-events: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  width: 100%;
-  max-width: 128px;
-  min-width: 0;
-  padding: var(--s1);
-  color: var(--ink);
-  text-align: center;
-}
-.fx .ic { width: 30px; height: 30px; }
-.fx .l { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: 600; white-space: nowrap; }
-.fx.on { background: var(--lamp-on); border-color: var(--lamp-edge); color: var(--lit-ink); }
-.fx.on .ic circle { fill: var(--lamp); }
-.fx.on:active { background: var(--lit-hi); }
-.fx.busy { border-style: dashed; border-color: currentColor; }
-.fx.busy .ic circle { stroke-dasharray: 3 2.4; }
-.fx.lost { opacity: .35; }
-
-/* all the room's lamps at once: a long tile under them */
-.all {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--s2);
-  min-height: var(--tap);
-  padding: 0 var(--s3);
-  color: var(--ink);
-  font-weight: 600;
-}
-.all .ic { width: 26px; height: 26px; }
-.all.busy { border-style: dashed; border-color: currentColor; }
-.all:disabled { opacity: .35; box-shadow: none; }
-
-/* ---- panel -------------------------------------------------------------- */
-.panel { display: flex; flex-direction: column; gap: var(--s3); min-height: 0; }
-.room header { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s3); padding-bottom: var(--s2); }
-.room h2 { font-size: 26px; font-weight: 600; line-height: 1.2; }
-.now { display: flex; align-items: baseline; gap: var(--s2); color: var(--muted); }
-.now span { font-size: var(--t-small); }
-.now b { font-size: var(--t-big); font-weight: 400; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
-.hint { color: var(--muted); padding: var(--s2) 0; }
-.room { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--paper-3) transparent; }
-.controls { display: flex; flex-direction: column; gap: var(--s4); }
-
-/* a row: icon, name over state, then the switch */
-.row {
-  position: relative;
-  display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--s3);
-  width: 100%;
-  min-height: 72px;
-  padding: var(--s2) var(--s4);
-}
-.row > .ic { width: 30px; height: 30px; color: var(--muted); justify-self: center; }
-.txt { display: flex; flex-direction: column; min-width: 0; }
-.txt .n { font-size: 18px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.txt .s { font-size: var(--t-small); color: var(--ink-2); white-space: nowrap; }
-.txt .w { font-size: var(--t-small); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.recent { margin: calc(-1 * var(--s1)) 0 var(--s3); font-size: var(--t-small); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.row.busy .s { color: var(--ink); }
-.lost { opacity: .45; }
-
-.switch { position: relative; width: 64px; height: 36px; border-radius: 18px; background: var(--paper); border: 1.5px solid var(--edge); }
-.switch i { position: absolute; left: 3px; top: 3px; width: 27px; height: 27px; border-radius: 50%; background: var(--ink-2); }
-.power.on .switch { background: var(--heat); border-color: var(--heat); }
-.power.on .switch i { transform: translateX(28px); background: var(--ink); }
-.row.busy .switch { outline: 1.5px dashed var(--ink-2); outline-offset: 2px; }
-.row.busy .switch i { transform: translateX(14px); background: var(--ink-2); }
-.power.on > .ic { color: var(--heat); }
-.power.busy { border-style: dashed; }
-
-/* heating: power, then − target + */
-.dial { display: grid; grid-template-columns: 88px minmax(0, 1fr) 88px; align-items: center; gap: var(--s3); }
-.step { height: 96px; font-size: 40px; font-weight: 400; line-height: 1; text-align: center; }
-.step:disabled { opacity: .35; box-shadow: none; }
-.set { display: flex; flex-direction: column; align-items: center; }
-.set span { font-size: var(--t-small); color: var(--muted); }
-.target { font-size: 56px; font-weight: 400; line-height: 1.05; font-variant-numeric: tabular-nums; color: var(--muted); }
-.heater.on .target { color: var(--ink); }
-.target.off { font-size: 32px; line-height: 1.75; }
-.target.draft { color: var(--heat); text-decoration: underline dashed 2px; text-underline-offset: 8px; }
-
-/* ventilation: off and three speeds */
-.fan .label { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: var(--s3); padding: 0 var(--s4) var(--s2); }
-.fan .label > .ic { width: 30px; height: 30px; color: var(--muted); justify-self: center; }
-.fan.on .label > .ic { color: var(--on); }
-.seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: hidden; }
-.seg button { height: 64px; font-size: 18px; text-align: center; color: var(--ink-2); }
-.seg button + button { border-left: 1.5px solid var(--edge); }
-.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); font-weight: 600; }
-.seg button.wanted { outline: 2px dashed var(--ink); outline-offset: -6px; color: var(--ink); }
-.seg button:active { background: var(--btn-down); }
-
-/* tiles under the room: the feeder (hold), the PC, a light no room claims */
-.always { flex: none; margin-top: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
-.always > :only-child { grid-column: 1 / -1; }
-.tile {
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: var(--s2);
-  min-height: 140px;
-  padding: var(--s3) var(--s4);
-}
-.tile > * { position: relative; }
-.tile > .fill { position: absolute; inset: 0; background: var(--on); transform: scaleX(0); transform-origin: left; }
-.tile > .ic { width: 34px; height: 34px; color: var(--ink-2); }
-.tile.light.on { background: var(--lamp-on); border-color: var(--lamp-edge); color: var(--lit-ink); }
-.tile.light.on > .ic, .tile.light.on .s { color: var(--lit-ink); }
-.tile.light.on > .ic circle { fill: var(--lamp); }
-.tile.wake.on > .ic { color: var(--on); }
-.tile.wake.on { box-shadow: none; border-color: var(--rule); background: var(--paper-2); }
-.tile.busy { border-style: dashed; border-color: var(--ink-2); }
-.feed.holding > .fill { transform: scaleX(1); }
-.feed.holding { color: var(--lit-ink); }
-.feed.holding > .ic, .feed.holding .s { color: var(--lit-ink); }
-.feed.cool { opacity: .55; box-shadow: none; }
-
+/* ---- waiting, lost, offline, night ------------------------------------------ */
+/* a command is shown as on its way until the device says so (원칙 3) */
+.busy, .segments .wanted { border: 1.5px dashed currentColor !important; }
+.lamp.busy span, .busy small { color: var(--ink); }
 @media (prefers-reduced-motion: no-preference) {
-  .cell { transition: background-color .3s ease-out, color .3s ease-out; }
-  .fx, .tile { transition: background-color .2s ease-out, color .2s ease-out; }
-  .switch i { transition: transform .2s ease-out, background-color .2s ease-out; }
-  .fx.busy .ic, .row.busy .switch i { animation: wait 1s ease-in-out infinite alternate; }
-  .feed.holding > .fill { transition: transform 1s linear; }
-  @keyframes wait { from { opacity: 1; } to { opacity: .35; } }
+  .busy .ic, .busy::before, .segments .wanted { animation: wait 1s ease-in-out infinite alternate; }
+  @keyframes wait { from { opacity: 1; } to { opacity: .4; } }
 }
-
-/* ---- notices, idle, night, offline ------------------------------------- */
+.lost { opacity: .5; }
+button.lost { cursor: default; }
+.offline .dashboard { opacity: .45; pointer-events: none; }
+.night .dashboard { filter: brightness(.6); }
+.banner {
+  position: fixed; z-index: 10; top: 10px; left: 50%; transform: translateX(-50%);
+  max-width: calc(100% - 20px); margin: 0; padding: 12px 18px;
+  background: var(--panel); border: 1px solid var(--notice); border-radius: 14px;
+  color: var(--notice); font-size: 17px; text-align: center;
+}
 .toast {
-  position: fixed;
-  left: var(--s4);
-  bottom: var(--s4);
-  z-index: 5;
-  max-width: 60%;
-  padding: var(--s3) var(--s4);
-  border: 1px solid var(--rule);
-  border-radius: var(--r);
-  background: var(--paper-3);
-  color: var(--ink);
+  position: fixed; z-index: 10; bottom: 14px; left: 50%; transform: translateX(-50%);
+  max-width: calc(100% - 20px); margin: 0; padding: 12px 18px;
+  background: var(--tile); border-radius: 14px; color: var(--notice); font-size: 16px;
 }
-.idle {
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-  background: oklch(0.13 0.008 65);
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--s6);
-  padding: var(--s6);
+
+/* ---- tablets and phones ------------------------------------------------------ */
+@media (max-width: 870px) {
+  .dashboard { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  aside { grid-column: 1; grid-row: 1; grid-template-columns: 1fr 1fr; grid-template-rows: auto; grid-template-areas: "dining feeder"; }
+  aside.alone { grid-template-columns: 1fr; grid-template-areas: none; }
+  .feeder { grid-area: feeder; grid-template-columns: .95fr 1fr; grid-template-rows: 105px; }
+  aside.alone .feeder { grid-area: auto; }
+  .feeder.no-portrait { grid-template-columns: 1fr; }
+  .portrait img { max-height: 105px; }
+  .feed-action { flex-direction: column; gap: 4px; font-size: 16px; }
+  .feed-art { height: 40px; }
+  .dining { grid-area: dining; padding: 8px 12px; }
+  .dining h2 { font-size: 17px; }
+  .laundry dd { font-size: 19px; }
+  .rooms { grid-column: 1; grid-row: 2; }
 }
-.idle-text { display: flex; flex-direction: column; gap: var(--s2); }
-.idle b { font-size: var(--t-idle); font-weight: 400; line-height: 1; font-variant-numeric: tabular-nums; }
-.idle-text > span { font-size: var(--t-head); color: var(--ink-2); }
-.idle .summary { flex: none; margin-top: var(--s3); }
-.plan.mini { width: 400px; flex: none; padding: 4px; gap: 3px; }
-.plan.mini.auto { display: none; }
-.plan.mini .cell { padding: var(--s1) var(--s2); }
-.plan.mini .n { font-size: var(--t-small); }
-.plan.mini .t, .plan.mini .m, .plan.mini .all, .plan.mini .fx .l, .plan.mini .fx .ic { display: none; }
-.plan.mini .big { font-size: var(--t-small); color: var(--ink-2); }
-.plan.mini .fxs { grid-template-columns: repeat(auto-fit, 12px); grid-auto-rows: 12px; gap: 5px; }
-.plan.mini .fx { padding: 0; border-radius: 50%; border: 0; box-shadow: none; background: var(--paper-3); }
-.plan.mini .fx.on { background: var(--lamp); }
+@media (max-width: 680px) {
+  .dashboard { padding: 4px; gap: 5px; }
+  /* two columns: the main room across, the others two by two, the fan beside the last */
+  .rooms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .band { display: contents; }
+  .main { grid-column: 1 / -1; }
+  aside { gap: 5px; }
+  .card { border-radius: 14px; }
+  .extras { grid-template-columns: 1fr 1fr; }
+  .vent { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: center; gap: 6px; }
+  .vent-timer { display: contents; }
+  .vent .timer-state { grid-column: 2; grid-row: 1; }
+  .vent .segments, .vent .external-speed, .vent .timer-buttons { grid-column: 1 / -1; }
+  .vent .segments { gap: 3px; padding: 0; background: transparent; }
+  .vent .segments button { background: var(--tile); }
+  .timer-buttons button { padding: 0; font-size: 14px; white-space: nowrap; }
+}
+@media (max-width: 480px) {
+  aside { grid-template-columns: 1.05fr 1fr; }
+  .feeder { grid-template-columns: 1fr; grid-template-rows: 92px minmax(46px, auto); }
+  .feed-action { padding: 3px 6px; }
+  .feed-words .last { font-size: 11px; }
+  .portrait img { max-height: 92px; }
+  .feed-action { flex-direction: row; gap: 3px; min-height: 46px; }
+  .feed-art { width: auto; height: 36px; }
+  .laundry dt { font-size: 14px; }
+  .climate-room { padding: 9px; gap: 7px; }
+  .climate-room header { align-items: flex-start; }
+  .climate-room:not(.main) .heat-readout { flex-direction: column; align-items: flex-end; }
+  h2 { font-size: 18px; }
+  .main h2 { font-size: 23px; }
+  .main .lamps { flex-wrap: nowrap; }
+  .main .lamp { flex: 1; min-width: 0; }
+  .lamp { font-size: 14px; padding-inline: 5px; gap: 3px; }
+  .lamp .ic { width: 17px; height: 17px; }
+  .lamp-art .lamp[aria-checked="true"]::before { width: 21px; height: 21px; }
+  .all-lamps { font-size: 13px; padding-inline: 4px; }
+  .vent { padding: 8px; }
+  .segments button { padding: 0; }
+}
 
-body.offline .body { opacity: .5; pointer-events: none; }
+/* ---- Nest Hub (1024x600) and wider ------------------------------------------
+   Everything pressed is at least 64px (docs/dashboard.md 5절). */
+@media (min-width: 681px) {
+  :root { --tap: 64px; --row: minmax(var(--tap), 1fr); }
+  button, .planned { min-height: var(--tap); border-radius: 14px; }
+  .dashboard { gap: 7px; padding: 7px; }
+  .rooms, .band { gap: 7px; }
+  .card { border-radius: 16px; }
+  .climate-room header { align-self: start; }
 
-/* night: same layout, much darker; the idle screen dims further */
-body.night { background: oklch(0.11 0.006 65); }
-body.night .top, body.night .body, body.night .banner { filter: brightness(.55); }
-body.night .idle { background: oklch(0.08 0.006 65); }
-body.night .idle-text, body.night .plan.mini { filter: brightness(.5); }
+  /* every room: name, a row of lamps that takes the height, the air
+     conditioner one tile tall under it */
+  .climate-room { display: grid; grid-template-rows: auto minmax(var(--tap), 1fr) var(--tap); justify-content: stretch; gap: 8px; padding: 10px; }
+  .climate-room.no-air { grid-template-rows: auto minmax(var(--tap), 1fr); }
+  /* side by side, each at least a tap wide; a narrow room wraps them onto a second row */
+  .climate-room .lamps { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--tap), 1fr)); gap: 8px; }
+  .climate-room .air { grid-template-columns: minmax(0, 1fr); }
+  /* the main room: its lamps and the air conditioner on the left, the other
+     things (공기청정기, 타포) on the right */
+  .main { gap: 8px 10px; padding: 10px 12px 12px; }
+  .main.has-extras { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
+  .main header { grid-column: 1 / -1; }
+  .main .lamps { grid-column: 1; grid-row: 2; }
+  .main .air { grid-column: 1; grid-row: 3; }
+  .main .lamp { min-width: 0; padding-inline: 4px; }
+  .main .extras { display: contents; }
+  .main .extras > * { grid-column: 2; }
+  .main .extras > :nth-child(1) { grid-row: 2; }
+  .main .extras > :nth-child(2) { grid-row: 3; }
+  .main.no-air .extras > :nth-child(2) { grid-row: 2; }
+  .climate-room:not(.main) .extras { grid-auto-flow: column; }
 
-/* ---- phone, portrait --------------------------------------------------- */
-@media (max-width: 720px) {
-  body { overflow: auto; display: block; }
-  .top { flex-wrap: wrap; gap: var(--s1) var(--s4); }
-  .summary { order: 3; flex-basis: 100%; }
-  .conn { margin-left: auto; }
-  .body { display: flex; flex-direction: column; gap: var(--s5); }
-  /* taller than the flat: a narrow room still fits its lamps and the room button */
-  .body > .plan { height: auto; aspect-ratio: var(--cols) / calc(var(--rows) * 1.5); }
-  .body > .plan.auto { aspect-ratio: auto; }
-  .cell { padding: var(--s1) var(--s2); }
-  .cell .n { font-size: var(--t-small); }
-  .cell .big { font-size: var(--t-head); }
-  .cell .m .tag.air { display: none; }
-  .fxs { grid-template-columns: repeat(auto-fit, minmax(40px, 1fr)); grid-auto-rows: 44px; gap: var(--s1); }
-  .fx { max-width: 64px; }
-  .tile { min-height: 104px; }
-  .fx .l { display: none; }
-  .all { min-height: 44px; font-size: var(--t-small); }
-  .all .ic { display: none; }
-  .summary { font-size: var(--t-body); }
-  .fx .ic { width: 24px; height: 24px; }
-  .toast { right: var(--s4); max-width: none; }
-  .idle { padding: var(--s5); flex-direction: column; align-items: flex-start; justify-content: flex-end; }
-  .plan.mini { width: 100%; }
-  .idle b { font-size: 88px; }
+  .lamp { font-size: 16px; gap: 6px; }
+  .lamp .ic { width: 25px; height: 25px; }
+  .lamp-art .lamp[aria-checked="true"]::before { width: 34px; height: 34px; }
+  .planned { font-size: 16px; padding-inline: 12px; gap: 8px; }
+  .lamp.planned { padding-inline: 4px; gap: 3px; font-size: 15px; }
+  .button-art { width: 38px; height: 38px; }
+
+  /* the fan along the bottom */
+  .vent { display: flex; align-items: center; gap: 14px; padding: 8px 10px 8px 16px; }
+  .vent h2 { flex: none; }
+  .vent .segments { flex: 1; grid-template-columns: repeat(3, minmax(var(--tap), 1fr)); gap: 4px; padding: 0; background: transparent; }
+  .segments button { background: var(--tile); font-size: 17px; min-height: var(--tap); }
+  .vent-timer { flex: 1.15; display: flex; align-items: center; gap: 10px; }
+  .timer-buttons { flex: 1; grid-template-columns: repeat(3, minmax(var(--tap), 1fr)); }
+  .timer-buttons button { min-height: var(--tap); font-size: 16px; }
+}
+
+/* Rooms on the left, the right-hand column beside them, one screen tall. A
+   window bigger than the Hub's shows the same screen scaled up (app.js fit()),
+   so --vh is the window's height in the page's own, zoomed, pixels. */
+@media (min-width: 871px) {
+  .dashboard { height: var(--vh, 100vh); min-height: 0; grid-template-columns: minmax(0, 1fr) 236px; grid-template-rows: minmax(0, 1fr); }
+  aside { grid-template-rows: auto minmax(0, 1fr); gap: 7px; }
+  aside.alone { grid-template-rows: minmax(0, 1fr); }
+  .feeder { grid-template-rows: auto auto; }
+  aside.alone .feeder { grid-template-rows: minmax(0, 1fr) auto; }
+  .portrait img { max-height: none; aspect-ratio: 1; }
+  aside.alone .portrait img { aspect-ratio: auto; }
+  .feed-action { min-height: 80px; justify-content: flex-start; gap: 10px; padding: 0 12px; }
+  .feed-art { height: 68px; }
+  .dining { padding: 14px 16px 6px; }
+}
+
+/* ---- a tablet upright (681–870px wide, 860px+ tall) ---------------------------
+   The rooms take only the height their buttons need (lamps 96px), so a single
+   lamp is not a wall of colour; the family picture takes the rest. */
+@media (min-width: 681px) and (max-width: 870px) and (min-height: 860px) {
+  .dashboard { height: var(--vh, 100vh); min-height: 0; grid-template-rows: minmax(0, 1fr) auto; }
+  .portrait { min-height: 0; }
+  .band.b1, .band.b2 { flex: none; }
+  .climate-room .lamps { min-height: 96px; }
+  aside { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); grid-template-areas: "feeder dining"; }
+  .feeder { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .portrait img { max-height: none; height: 100%; }
+  .feed-action { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 84px; padding: 0 16px; font-size: 19px; }
+  .feed-art { height: 64px; }
+  .dining { padding: 16px; }
+  .dining h2 { font-size: 21px; }
 }

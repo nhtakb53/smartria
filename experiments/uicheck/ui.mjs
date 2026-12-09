@@ -30,129 +30,132 @@ const shot = async (name) => {
 const size = (w, h, mobile) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile });
 const go = async (q) => { await send('Page.navigate', { url: base + q }); await sleep(2500); };
 const log = (...a) => console.log(...a);
-// what a device shows: a lamp on the plan, the heating row or a tile
-const status = (name) => ev(`(() => {
-  const lamp = [...document.querySelectorAll('#plan .fx')].find(b => b.getAttribute('aria-label') === ${JSON.stringify(name)});
-  if (lamp) return lamp.className + ' | checked=' + lamp.getAttribute('aria-checked') + ' | ' + lamp.querySelector('.l').textContent;
-  const b = [...document.querySelectorAll('.row, .tile')].find(b => b.textContent.includes(${JSON.stringify(name)}));
-  return b ? b.className + ' | ' + b.querySelector('.s').textContent : 'none';
+// a lamp by its aria-label ("거실 식탁 불"): press it, or read it
+const lamp = (name, press) => ev(`(() => {
+  const b = [...document.querySelectorAll('.lamp:not(.planned)')].find(b => b.getAttribute('aria-label') === ${JSON.stringify(name)});
+  if (!b) return 'none';
+  if (${!!press}) b.click();
+  return b.className + ' | checked=' + b.getAttribute('aria-checked') + ' | ' + b.textContent.trim();
 })()`);
-const room = (name) => ev(`(() => { const c = [...document.querySelectorAll('#plan .cell')].find(c => c.querySelector('.n').textContent === ${JSON.stringify(name)}); c.querySelector('.pick').click(); return c.className; })()`);
-const lamp = (name) => ev(`(() => { const b = [...document.querySelectorAll('#plan .fx')].find(b => b.getAttribute('aria-label') === ${JSON.stringify(name)}); b.click(); return b.className; })()`);
-const cell = (name) => ev(`(() => { const c = [...document.querySelectorAll('#plan .cell')].find(c => c.querySelector('.n').textContent === ${JSON.stringify(name)}); return c.className + ' | ' + c.querySelector('.m')?.textContent; })()`);
-// the room's all-lamps button: press it (press=true) or read it
-const all = (name, press) => ev(`(() => { const c = [...document.querySelectorAll('#plan .cell')].find(c => c.querySelector('.n').textContent === ${JSON.stringify(name)}); const b = c.querySelector('.all'); if (!b) return 'none'; if (${!!press}) b.click(); return b.className + ' | ' + b.textContent; })()`);
-const recent = () => ev(`(() => { const r = document.querySelector('.room .recent'); return !r || r.hidden ? '(none)' : r.textContent; })()`);
+// a room's all-lamps button: press it, or read it
+const all = (room, press) => ev(`(() => {
+  const c = [...document.querySelectorAll('.climate-room')].find(c => c.querySelector('h2').textContent === ${JSON.stringify(room)});
+  const b = c && c.querySelector('.all-lamps');
+  if (!b) return 'none';
+  if (${!!press}) b.click();
+  return b.className + ' | ' + b.textContent;
+})()`);
+const heat = (room) => ev(`(() => { const c = [...document.querySelectorAll('.climate-room')].find(c => c.querySelector('h2').textContent === ${JSON.stringify(room)}); return c.querySelector('.heat-readout').textContent; })()`);
+// the fan row: pressed speed (*), waiting (~), timer
+const fan = () => ev(`[...document.querySelectorAll('.vent .segments button, .vent .timer-buttons button')].map(b => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '') + (b.classList.contains('wanted') ? '~' : '')).join(' ') + ' | ' + document.querySelector('.timer-state').textContent + ' | ' + document.querySelector('.external-speed').textContent`);
+const press = (sel, text) => ev(`[...document.querySelectorAll(${JSON.stringify(sel)})].find(b => b.textContent === ${JSON.stringify(text)}).click()`);
+const feeder = () => ev(`(() => { const b = document.querySelector('.feed-action'); return b.textContent.trim().replace(/\\s+/g, ' ') + (b.disabled ? ' (disabled)' : ''); })()`);
 const toast = () => ev(`(() => { const t = document.getElementById('toast'); return t.hidden ? '(none)' : t.textContent; })()`);
-// the smallest pressable thing on the screen, and whether buttons overlap
+// every button: the smallest, overlaps, anything off screen, cards that overflow
 const sizes = () => ev(`(() => {
-  const bs = [...document.querySelectorAll('#plan .fx, #plan .all, .row.power, .step, .seg button, .tile')].filter(b => b.offsetParent);
+  const bs = [...document.querySelectorAll('button')].filter(b => b.offsetParent);
   const r = bs.map(b => b.getBoundingClientRect());
   const min = r.reduce((m, x) => Math.min(m, x.width, x.height), 1e9);
+  const least = bs[r.findIndex(x => Math.min(x.width, x.height) === min)];
   let overlap = 0;
   for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) {
     const a = r[i], b = r[j];
     if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) overlap++;
   }
   const out = r.filter(x => x.right > innerWidth + 1 || x.bottom > innerHeight + 1).length;
-  return bs.length + ' buttons, smallest ' + Math.round(min) + 'px, overlapping ' + overlap + ', off screen ' + out;
+  const clipped = [...document.querySelectorAll('.card')].filter(c => c.scrollHeight > c.clientHeight + 1 || c.scrollWidth > c.clientWidth + 1).length;
+  return bs.length + ' buttons, smallest ' + Math.round(min) + 'px (' + (least ? least.textContent.trim() : '') + '), overlapping ' + overlap + ', off screen ' + out + ', cards overflowing ' + clipped;
 })()`);
 
 await send('Page.enable');
 await send('Runtime.enable');
 await size(1024, 600, false);
 
-await go('/ui/?night=0&idle=0#t=demo');
+await go('/ui/?night=0#t=demo');
 log('errors on load:', errs.length ? errs : 'none');
-log('conn:', await ev(`document.getElementById('conn').textContent`));
-log('plan:', await ev(`[...document.querySelectorAll('#plan .cell .n')].map(h => h.textContent).join(',')`), '| panel:', await ev(`document.querySelector('.room h2').textContent`));
+log('rooms:', await ev(`[...document.querySelectorAll('.band')].map(b => [...b.querySelectorAll('h2')].map(h => h.textContent).join('+')).join(' / ')`), '| side:', await ev(`[...document.querySelectorAll('aside .card')].map(c => c.getAttribute('aria-label') || c.querySelector('h2').textContent).join(',')`));
+log('planned:', await ev(`[...document.querySelectorAll('.planned')].map(p => p.textContent).join(', ')`));
 log('buttons:', await sizes());
-log('plan fills to:', await ev(`Math.round(document.getElementById('plan').getBoundingClientRect().bottom)`), 'of', 600);
+log('scroll:', await ev(`[document.documentElement.scrollWidth, document.documentElement.scrollHeight].join('x')`));
 await shot('t0-start');
 
-// 1. a lamp pressed on the plan: pending, then on
-log('식탁 lamp tap:', await lamp('식탁 불'));
+// 1. a lamp: "켜는 중" in place of its name, then on
+log('거실 식탁 불 tap:', await lamp('거실 식탁 불', true));
 await sleep(300);
-log('식탁 after 0.3s:', await status('식탁 불'), '| 거실 room button (one lamp busy):', await all('거실'));
+log('after 0.3s:', await lamp('거실 식탁 불'), '| 거실 all (one lamp busy):', await all('거실'));
 await shot('t1-pending');
 await sleep(3500);
-log('식탁 after 3.8s:', await status('식탁 불'), '| 거실 cell:', await cell('거실'));
+log('after 3.8s:', await lamp('거실 식탁 불'));
 
-// 1b. the room button: some lamps on, so it turns the lit ones off
-log('거실 room button:', await all('거실'));
+// 1b. the room button: some on, so it turns the lit ones off
 await all('거실', true);
 await sleep(300);
-log('거실 room button after 0.3s:', await all('거실'), '| 거실 불:', await status('거실 불'), '| 식탁 불:', await status('식탁 불'));
-await shot('t1b-room-off');
+log('거실 all after 0.3s:', await all('거실'), '| 거실 불:', await lamp('거실 거실 불'));
 await sleep(3500);
-log('거실 after 3.8s:', await all('거실'), '| 거실 불:', await status('거실 불'), '| 식탁 불:', await status('식탁 불'), '| cell:', await cell('거실'));
+log('거실 all after 3.8s:', await all('거실'), '| 거실 불:', await lamp('거실 거실 불'));
 
-// 2. a light that never takes: pending, then back and a notice
-await lamp('베란다 불');
+// 2. a light that never takes (demo -fail light-08): back, and a notice
+await lamp('주방 베란다 불', true);
 await sleep(300);
-log('베란다 after 0.3s:', await status('베란다 불'));
+log('베란다 after 0.3s:', await lamp('주방 베란다 불'));
 await sleep(3500);
-log('베란다 after 3.8s:', await status('베란다 불'), '| toast:', await toast());
+log('베란다 after 3.8s:', await lamp('주방 베란다 불'), '| toast:', await toast());
 await shot('t2-fail');
 
-// 3. heater: two taps up, one command after the pause
-await room('거실');
-await ev(`(() => { const h = [...document.querySelectorAll('.heater')][0]; const plus = h.querySelectorAll('.step')[1]; plus.click(); plus.click(); })()`);
-await sleep(200);
-log('거실 난방 target while tapping:', await ev(`document.querySelector('.heater .target').className + ' ' + document.querySelector('.heater .target').textContent`));
-await sleep(1200);
-log('거실 난방 after send:', await status('바닥 난방'));
-await shot('t3-heater');
-await sleep(7500);
-log('거실 난방 settled:', await status('바닥 난방'), await ev(`document.querySelector('.heater .target').textContent`), '| cell:', await cell('거실'));
-log('거실 recent line:', await recent());
+// 3. heating is shown, not set
+log('거실 heating:', await heat('거실'), '| 작은방:', await heat('작은방'));
 
-// 3a. heating off: − and + go away, since they do nothing then
-await ev(`document.querySelector('.row.power').click()`);
+// 4. the fan: 2단, then a timer; the same time again removes it; 끔; a timer on an off fan starts 2단
+log('fan:', await fan());
+await press('.vent .segments button', '2단');
+await sleep(300);
+log('fan 2단 after 0.3s:', await fan());
 await sleep(7500);
-log('거실 난방 off:', await status('바닥 난방'), '| dial hidden:', await ev(`document.querySelector('.heater .dial').hidden`), '| recent:', await recent());
-await shot('t3a-heater-off');
-await ev(`document.querySelector('.row.power').click()`); // back on for the shots below
+log('fan 2단 settled:', await fan());
+await press('.vent .timer-buttons button', '30분');
+await sleep(500);
+log('fan 30분:', await fan());
+await press('.vent .timer-buttons button', '30분');
+await sleep(500);
+log('fan 30분 again:', await fan());
+await press('.vent .segments button', '끔');
 await sleep(7500);
-log('거실 난방 on again, dial hidden:', await ev(`document.querySelector('.heater .dial').hidden`));
+log('fan off:', await fan());
+await press('.vent .timer-buttons button', '1시간');
+await sleep(500);
+log('fan off then 1시간:', await fan());
+await sleep(7500);
+log('fan settled:', await fan());
+await shot('t4-fan');
 
-// 3b. the kitchen opens its fan; 강 is sent and shown
-log('주방 selected:', await room('주방'), '| panel:', await ev(`document.querySelector('.room h2').textContent`));
-await ev(`[...document.querySelectorAll('.seg button')].find(b => b.textContent === '강').click()`);
+// 5. feeder: one tap feeds, then a minute's rest
+log('feeder:', await feeder());
+await ev(`document.querySelector('.feed-action').click()`);
 await sleep(300);
-log('fan after 0.3s:', await ev(`document.querySelector('.fan .s').textContent`));
-await sleep(7500);
-log('fan settled:', await ev(`[...document.querySelectorAll('.seg button')].find(b => b.getAttribute('aria-pressed') === 'true').textContent`), '| cell:', await cell('주방'));
-log('buttons with the kitchen open:', await sizes());
-
-// 4. feeder: a short press does nothing, a 1 s press feeds
-const press = (ms) => ev(`new Promise(r => { const f = document.querySelector('.feed'); f.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true})); setTimeout(() => { f.dispatchEvent(new PointerEvent('pointerup', {bubbles: true})); r(); }, ${ms}); })`);
-await press(300);
-await sleep(300);
-log('feeder after short press:', await status('밥'));
-await press(1150);
-await sleep(300);
-log('feeder after long press:', await status('밥'));
+log('feeder after tap:', await feeder());
 await sleep(4500);
-log('feeder done:', await status('밥'), '| last:', await ev(`document.querySelector('.feed .w').textContent`), '| toast:', await toast());
-await shot('t4-feeder');
+log('feeder done:', await feeder(), '| toast:', await toast());
+await ev(`document.querySelector('.feed-action').click()`);
+await sleep(500);
+log('feeder tapped again while resting:', await feeder());
+await shot('t5-feeder');
 
-// 5. wrong token
-await go('/ui/?night=0&idle=0#t=wrong');
+// 6. wrong token
+await go('/ui/?night=0#t=wrong');
 await sleep(1500);
 log('bad token banner:', await ev(`document.getElementById('banner').textContent`), '| toast:', await toast());
-await shot('t5-badtoken');
+await shot('t6-badtoken');
 await ev(`localStorage.setItem('smartria.token', 'demo')`);
 
-// 6. phone and idle
-await size(390, 844, true);
-await go('/ui/?night=0&idle=0#t=demo');
-log('phone buttons:', await sizes());
-await shot('t6-phone');
+// 7. other sizes, night
+for (const [w, h, mobile] of [[390, 844, true], [800, 1280, false], [2560, 1300, false]]) {
+  await size(w, h, mobile);
+  await go('/ui/?night=0#t=demo');
+  log(w + 'x' + h + ':', await sizes(), '| zoom', await ev(`document.body.style.zoom || 1`));
+  await shot('t7-' + w + 'x' + h);
+}
 await size(1024, 600, false);
-await go('/ui/?night=0&idle=1#t=demo');
-await shot('t7-idle');
-await go('/ui/?night=1&idle=0#t=demo');
+await go('/ui/?night=1#t=demo');
 await shot('t8-night');
 
 log('errors total:', errs.length ? errs : 'none');

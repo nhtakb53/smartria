@@ -100,6 +100,7 @@ func run(envPath, cfgDir string, log *slog.Logger) error {
 	defer stop()
 
 	hub := device.NewHub()
+	hub.TimerFailed = func(id string, err error) { log.Warn("타이머가 끄기 명령을 못 보냄", "device", id, "err", err) }
 	// 소스가 모두 처음 상태를 내보내기 전에는 기기 목록이 완전하지 않다고 알린다(/api/devices의 complete)
 	hub.Expect(shome.Source)
 	ad := &shome.Adapter{
@@ -169,6 +170,7 @@ func run(envPath, cfgDir string, log *slog.Logger) error {
 
 	// 화면(Nest Hub, 폰)은 /ui/로 열고, 화면마다 SCREEN_TOKENS의 토큰 하나를 주소 끝 #t=…로 넘긴다.
 	// home.json(방, 즐겨찾기, 밤 시간)은 요청마다 다시 읽어서 고친 것이 재시작 없이 보인다.
+	// 화면 그림(가족 그림, 버튼의 강아지)은 저장소에 넣지 않고 설정 폴더 screen/에서 토큰으로 내준다.
 	homePath := filepath.Join(cfgDir, "home.json")
 	api := &web.Server{
 		Hub:     hub,
@@ -176,6 +178,7 @@ func run(envPath, cfgDir string, log *slog.Logger) error {
 		Screens: splitList(env["SCREEN_TOKENS"]),
 		Home:    func() ([]byte, error) { return os.ReadFile(homePath) },
 		UI:      ui.Version(),
+		Art:     os.DirFS(filepath.Join(cfgDir, "screen")),
 		Log:     log.With("src", "web"),
 	}
 	mux := http.NewServeMux()

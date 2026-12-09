@@ -22,18 +22,18 @@ const shot = async (name) => {
   const r = await send('Page.captureScreenshot', { format: 'png' });
   fs.writeFileSync(path.join(out, name + '.png'), Buffer.from(r.result.data, 'base64'));
 };
-const state = () => ev(`JSON.stringify({banner: document.getElementById('banner').hidden ? '' : document.getElementById('banner').textContent, conn: document.getElementById('conn').textContent, toast: document.getElementById('toast').hidden ? '' : document.getElementById('toast').textContent, offline: document.body.classList.contains('offline')})`);
+const state = () => ev(`JSON.stringify({banner: document.getElementById('banner').hidden ? '' : document.getElementById('banner').textContent, toast: document.getElementById('toast').hidden ? '' : document.getElementById('toast').textContent, offline: document.body.classList.contains('offline')})`);
 
 await send('Page.enable');
 await send('Runtime.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: 1024, height: 600, deviceScaleFactor: 1, mobile: false });
 
-await send('Page.navigate', { url: base + '/ui/?night=0&idle=0&case=badtoken#t=wrong' });
+await send('Page.navigate', { url: base + '/ui/?night=0&case=badtoken#t=wrong' });
 await sleep(2500);
 console.log('bad token:', await state());
 await shot('o1-badtoken');
 
-await send('Page.navigate', { url: base + '/ui/?night=0&idle=0&case=offline#t=demo' });
+await send('Page.navigate', { url: base + '/ui/?night=0&case=offline#t=demo' });
 await sleep(2500);
 console.log('connected:', await state());
 console.log('STOP NOW');

@@ -58,6 +58,7 @@ type Device struct {
 	Pending bool    `json:"pending"`
 	State   State   `json:"state"`
 	Changed *Change `json:"changed,omitempty"` // kept by the hub; device sources leave it empty
+	Timer   *Timer  `json:"timer,omitempty"`   // an off timer, kept by the hub (SetTimer)
 }
 
 // Command is a request to change a device. Only the fields set are applied.
@@ -83,8 +84,16 @@ type Hub struct {
 	subs    map[chan Device]struct{}
 	waiting map[string]bool // sources that have not published all their devices yet
 	sent    map[string]sent // the last command per device, to say who caused the next change
+	timers  map[string]*offTimer
 	now     func() time.Time
+	unit    time.Duration // a timer minute; shorter in tests
+	after   func(time.Duration, func()) stopper
+
+	// TimerFailed, if set, hears about an off command a timer could not send.
+	TimerFailed func(id string, err error)
 }
+
+type stopper interface{ Stop() bool }
 
 type sent struct {
 	at time.Time
@@ -97,7 +106,8 @@ const commandWindow = 2 * time.Minute
 
 func NewHub() *Hub {
 	return &Hub{devices: map[string]Device{}, owner: map[string]Controller{}, subs: map[chan Device]struct{}{},
-		waiting: map[string]bool{}, sent: map[string]sent{}, now: time.Now}
+		waiting: map[string]bool{}, sent: map[string]sent{}, timers: map[string]*offTimer{}, now: time.Now,
+		unit: time.Minute, after: func(d time.Duration, f func()) stopper { return time.AfterFunc(d, f) }}
 }
 
 // Expect registers a device source (sHome, PC switch …) that has not yet
@@ -154,6 +164,15 @@ func (h *Hub) PutAll(ds []Device, owner Controller) {
 		// Later changes are someone else's.
 		if commanded && !d.Pending && (old.Pending || d.Changed != old.Changed) {
 			delete(h.sent, d.ID)
+		}
+		// a device seen off (and not on its way to on) needs no off timer
+		if !d.State.On && !d.Pending {
+			h.dropTimer(d.ID)
+		}
+		d.Timer = nil
+		if t := h.timers[d.ID]; t != nil {
+			tt := t.Timer
+			d.Timer = &tt
 		}
 		h.devices[d.ID] = d
 		if owner != nil {
