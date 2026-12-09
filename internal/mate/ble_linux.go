@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/godbus/dbus/v5"
 	"tinygo.org/x/bluetooth"
 )
 
@@ -27,6 +28,7 @@ type Client struct {
 	enabled error
 	adapter *bluetooth.Adapter
 	mu      sync.Mutex // one call at a time
+	trusted bool
 }
 
 // Do connects, says hello and waits for a status. With want set and the mat
@@ -52,24 +54,43 @@ func (c *Client) Do(ctx context.Context, want *bool) (Status, error) {
 		tries = 8
 	}
 
-	var last error
+	last := errors.New("doesn't exist") // look for the mat once if bluetoothd does not know it
+	if c.known() {
+		last = nil
+	}
 	for i := 1; i <= tries; i++ {
 		if err := ctx.Err(); err != nil {
 			return Status{}, err
 		}
-		if i == 1 || strings.Contains(fmt.Sprint(last), "UnknownObject") || strings.Contains(fmt.Sprint(last), "doesn't exist") {
-			// bluetoothd forgets an unconnected device a while after it was last seen
+		if unknown(last) {
+			// bluetoothd does not know the mat (first run, or it was forgotten):
+			// scan for it. The mat is trusted after the first connection so that
+			// it is kept. This dongle hears the mat's advertising poorly but
+			// connects fine, so scan only then.
 			if err := c.find(ctx, strings.ToUpper(c.Addr)); err != nil {
 				return Status{}, err
 			}
 		}
 		s, err := c.once1(ctx, addr, want)
 		if err == nil {
+			if !c.trusted {
+				// kept by bluetoothd from now on, so later calls need no scan
+				if err := c.trust(); err != nil {
+					c.log().Warn("매트를 신뢰 기기로 못 남김", "err", err)
+				} else {
+					c.trusted = true
+				}
+			}
 			return s, nil
 		}
 		last = err
 		c.log().Info("매트 연결 다시", "try", i, "err", err)
-		time.Sleep(400 * time.Millisecond)
+		if strings.Contains(err.Error(), "in progress") {
+			c.cancel() // a connect that bluetoothd is still trying
+			time.Sleep(2 * time.Second)
+		} else {
+			time.Sleep(400 * time.Millisecond)
+		}
 	}
 	return Status{}, fmt.Errorf("mate: %d tries: %w", tries, last)
 }
@@ -81,7 +102,33 @@ func (c *Client) log() *slog.Logger {
 	return slog.Default()
 }
 
-// find scans until bluetoothd has seen the mat (at most 15 seconds).
+// known reports whether bluetoothd has an object for the mat.
+func (c *Client) known() bool {
+	bus, err := dbus.SystemBus()
+	if err != nil {
+		return false
+	}
+	_, err = bus.Object("org.bluez", c.path()).GetProperty("org.bluez.Device1.Address")
+	return err == nil
+}
+
+// unknown reports whether err says bluetoothd has no object for the mat.
+func unknown(err error) bool {
+	m := fmt.Sprint(err)
+	return strings.Contains(m, "UnknownObject") || strings.Contains(m, "doesn't exist")
+}
+
+// trust marks the mat trusted in bluetoothd, which also stops it being a
+// temporary device that is dropped some seconds after it was last seen.
+func (c *Client) trust() error {
+	bus, err := dbus.SystemBus()
+	if err != nil {
+		return err
+	}
+	return bus.Object("org.bluez", c.path()).SetProperty("org.bluez.Device1.Trusted", dbus.MakeVariant(true))
+}
+
+// find scans until bluetoothd has seen the mat (at most 40 seconds).
 func (c *Client) find(ctx context.Context, addr string) error {
 	found := make(chan struct{})
 	var once sync.Once
@@ -93,7 +140,7 @@ func (c *Client) find(ctx context.Context, addr string) error {
 			}
 		})
 	}()
-	t := time.NewTimer(15 * time.Second)
+	t := time.NewTimer(40 * time.Second)
 	defer t.Stop()
 	select {
 	case <-found:
@@ -104,7 +151,7 @@ func (c *Client) find(ctx context.Context, addr string) error {
 	case <-t.C:
 		c.adapter.StopScan()
 		<-done
-		return errors.New("mate: not seen in 15 s")
+		return errors.New("mate: not seen in 40 s")
 	case <-ctx.Done():
 		c.adapter.StopScan()
 		<-done
@@ -206,7 +253,20 @@ func (c *Client) once1(ctx context.Context, addr bluetooth.Address, want *bool) 
 	return s, fmt.Errorf("mat still %s", map[bool]string{true: "on", false: "off"}[s.On()])
 }
 
-// connect asks bluetoothd to connect, giving up after 20 seconds.
+// cancel drops the mat's connection, or a connect still being tried.
+func (c *Client) cancel() {
+	bus, err := dbus.SystemBus()
+	if err != nil {
+		return
+	}
+	bus.Object("org.bluez", c.path()).Call("org.bluez.Device1.Disconnect", 0)
+}
+
+func (c *Client) path() dbus.ObjectPath {
+	return dbus.ObjectPath("/org/bluez/hci0/dev_" + strings.ReplaceAll(strings.ToUpper(c.Addr), ":", "_"))
+}
+
+// connect asks bluetoothd to connect, giving up after 30 seconds.
 func (c *Client) connect(ctx context.Context, addr bluetooth.Address) (bluetooth.Device, error) {
 	type result struct {
 		dev bluetooth.Device
@@ -220,9 +280,11 @@ func (c *Client) connect(ctx context.Context, addr bluetooth.Address) (bluetooth
 	select {
 	case x := <-r:
 		return x.dev, x.err
-	case <-time.After(20 * time.Second):
+	case <-time.After(30 * time.Second):
+		c.cancel()
 		return bluetooth.Device{}, errors.New("connect timed out")
 	case <-ctx.Done():
+		c.cancel()
 		return bluetooth.Device{}, ctx.Err()
 	}
 }

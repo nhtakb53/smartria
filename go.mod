@@ -2,11 +2,13 @@ module github.com/nhtakb53/smartria
 
 go 1.26.3
 
-require tinygo.org/x/bluetooth v0.17.0
+require (
+	github.com/godbus/dbus/v5 v5.1.0
+	tinygo.org/x/bluetooth v0.17.0
+)
 
 require (
 	github.com/go-ole/go-ole v1.2.6 // indirect
-	github.com/godbus/dbus/v5 v5.1.0 // indirect
 	github.com/saltosystems/winrt-go v0.0.0-20261015065339-8ef619c103a3 // indirect
 	github.com/sirupsen/logrus v1.9.3 // indirect
 	github.com/soypat/cyw43439 v0.2.0 // indirect
