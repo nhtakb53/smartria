@@ -1,11 +1,10 @@
 // @ts-check
 // The screen's pictures: the family picture and the dog stickers on the
-// buttons. They come from the server's settings folder by token (/api/art),
+// feed button. They come from the server's settings folder by token (/api/art),
 // not with the open /ui/ files, so they stay out of the public repo. Until a
 // picture arrives, or if the server has none, the plain icon stays.
 
 const FILES = /** @type {Record<string, string>} */ ({
-  lamp: 'ink-lamp.webp', // a lit lamp
   feed: 'ink-feed.webp', // waiting by the empty bowl
   fed: 'ink-fed.webp', // a full bowl, just after feeding
   family: 'family-dashboard.webp',
@@ -31,11 +30,6 @@ export function loadArt(token, arrived) {
         if (!b) return;
         const u = URL.createObjectURL(b);
         urls.set(name, u);
-        if (name === 'lamp') {
-          // a lit lamp shows the sticker in place of the bulb (style.css)
-          document.documentElement.style.setProperty('--lamp-art', 'url("' + u + '")');
-          document.documentElement.classList.add('lamp-art');
-        }
         arrived();
       })
       .catch(() => { /* no picture: the icon stays */ });

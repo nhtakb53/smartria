@@ -1,28 +1,23 @@
 // @ts-check
-// The rooms, in two bands (private/dashboard-concept, 2026-12-09):
-//   1. the room with the most lamps, across the width (우리 집: 거실)
-//   2. the other rooms with lamps, side by side (침실, 옷방, 컴터방)
-// The fans (주방 환기) go to the right-hand column, under the family picture
-// (view/side.js), where the washer and dryer were to be.
-// A room card has its name and, shown only, its temperature and heating,
-// then a button per lamp. Only what works is drawn: devices smartria does
-// not reach yet (the air conditioners, the purifier, the washer) get no place
-// until they do, and there is no "모두 끄기" (2026-12-09 "불필요한 버튼좀 빼고
-// 누르기 쉽도록", "에어컨 버튼 다 빼고", "모두켜기 모두끄기 버튼은 빼", "공청기도빼").
-// The rooms in the middle band are as wide as their buttons, so every lamp
-// is about the same size.
+// The left side of the screen: one card per room with its temperature and
+// heating, shown only, then the kitchen fan as a row of buttons.
+//
+// No lamp buttons (2026-12-09): "저기서 직접가서 저기 눌러서 불을 켜고 끌 일이
+// 없네", "불켜는건 근데 눈으로 보이고 말로명령하면 되니까 각방 온도나 보자
+// 그리고 환기 컨트롤하고 … 밥주는 버튼있고". Lamps stay with voice and the
+// wallpad. The screen shows; the fan and the feeder are the only things
+// pressed on it.
 
-import { h, deg, icon } from './dom.js';
-import { kind, waitWord, flip, mark } from './controls.js';
+import { h, deg } from './dom.js';
+import { kind } from './controls.js';
+import { ventCard } from './vent.js';
 
 /**
  * @typedef {import('../store.js').Store} Store
  * @typedef {import('../store.js').Room} Room
  * @typedef {import('./controls.js').Updater} Updater
- * @typedef {{main?: Room, middle: Room[], vents: {room: Room, id: string}[], feeders: string[]}} Layout
+ * @typedef {{rooms: {room: Room, heater: string}[], vents: {room: Room, id: string}[], feeders: string[]}} Layout
  */
-
-const LAMPISH = ['light', 'switch'];
 
 /** @param {Map<string, Updater[]>} m @param {string} id @param {Updater} u */
 export function bind(m, id, u) {
@@ -40,15 +35,11 @@ export function label(store, id) {
   return l || short(store.devices.get(id)?.name ?? id);
 }
 
-/** @param {Store} store @param {Room} r */
-function lampsOf(store, r) {
-  return r.devices.filter((id) => LAMPISH.includes(kind(store, id)));
-}
-
 /**
- * Sorts home.json's rooms into the bands. Devices listed in "hidden" are not
- * drawn; devices in no room land in a room of their own ("그 밖"), fans and
- * the feeder in their own cards. Without home.json: all lamps in one room.
+ * Picks out of home.json the rooms with a heater (a temperature to show), the
+ * fans and the feeders. Devices listed in "hidden" are left out; a heater or
+ * fan in no room gets a card of its own. Without home.json, every heater is
+ * its own room.
  * @param {Store} store
  * @returns {Layout}
  */
@@ -61,91 +52,58 @@ export function layoutOf(store) {
     ? home.rooms.map((r) => ({ id: r.id, name: r.name, devices: r.devices.filter((id) => !hidden.has(id)) }))
     : [];
   const placed = new Set(rooms.flatMap((r) => r.devices));
-  const loose = ids.filter((id) => !placed.has(id));
-  const feeders = loose.filter((id) => kind(store, id) === 'feeder');
-  const others = loose.filter((id) => kind(store, id) !== 'feeder');
-  if (others.length) rooms.push({ id: '_rest', name: rooms.length ? '그 밖' : '조명', devices: others });
-
+  for (const id of ids) {
+    if (!placed.has(id) && ['heater', 'fan'].includes(kind(store, id))) {
+      rooms.push({ id: '_' + id, name: store.devices.get(id)?.name || id, devices: [id] });
+    }
+  }
   /** @type {Layout} */
-  const out = { middle: [], vents: [], feeders };
-  /** @type {Room[]} */
-  const lampRooms = [];
+  const out = { rooms: [], vents: [], feeders: ids.filter((id) => !placed.has(id) && kind(store, id) === 'feeder') };
   for (const r of rooms) {
+    const heater = r.devices.find((id) => kind(store, id) === 'heater');
+    if (heater) out.rooms.push({ room: r, heater });
     for (const id of r.devices) if (kind(store, id) === 'fan') out.vents.push({ room: r, id });
     for (const id of r.devices) if (kind(store, id) === 'feeder') out.feeders.push(id);
-    if (r.devices.some((id) => [...LAMPISH, 'heater'].includes(kind(store, id)))) lampRooms.push(r);
   }
-  let main = lampRooms[0];
-  for (const r of lampRooms) if (lampsOf(store, r).length > lampsOf(store, main).length) main = r;
-  out.main = main;
-  out.middle = lampRooms.filter((r) => r !== main);
   return out;
 }
 
 /**
- * One room card.
- * @param {Store} store @param {Room} room @param {boolean} main
- * @param {Map<string, Updater[]>} binders
+ * One room: its name, the temperature large, and the heating under it.
+ * @param {Room} room @param {string} heater @param {Map<string, Updater[]>} binders
  */
-function roomCard(store, room, main, binders) {
-  const lights = lampsOf(store, room);
-  const heater = room.devices.find((id) => kind(store, id) === 'heater');
+function roomCard(room, heater, binders) {
   const headId = 'room-' + room.id;
-
-  const temp = h('strong', { class: 'current-temp' });
-  const heat = h('span', { class: 'heat-state' });
-  const readout = h('span', { class: 'heat-readout' }, temp, heat);
-  readout.hidden = !heater;
-  const head = h('header', {}, h('h2', { id: headId }, room.name), readout);
-
-  const lampRow = h('div', { class: 'lamps', role: 'group', 'aria-label': room.name + ' 조명' });
-  for (const id of lights) {
-    const name = h('span', {});
-    const btn = h('button', { class: 'lamp', type: 'button', role: 'switch', onclick: () => flip(store, id) }, icon('bulb'), name);
-    lampRow.append(btn);
-    bind(binders, id, (d, p) => {
-      const on = !!d && d.state.on;
-      // the wallpad takes 7 to 12 seconds: say so on the lamp itself, in place of its name
-      name.textContent = !d || !d.online ? '연결 안 됨' : p.busy ? waitWord(p, on) : label(store, id);
-      btn.setAttribute('aria-label', room.name + ' ' + (d ? d.name : id));
-      btn.setAttribute('aria-checked', String(on));
-      mark(btn, d, p);
-    });
-  }
-
-  if (!lampRow.childElementCount) lampRow.hidden = true;
-
-  if (heater) {
-    bind(binders, heater, (d, p) => {
-      const cur = d && d.state.current !== undefined ? deg(d.state.current) : '';
-      temp.textContent = cur;
-      temp.setAttribute('aria-label', cur ? '실내 ' + cur.replace('°', '도') : '');
-      // shown, not set: heating is left to the wallpad and voice (Codex 12-09 "난방은 각 방에 표시해주는것만")
-      heat.textContent = !d || !d.online ? '난방 연결 안 됨' : p.busy ? '난방 바꾸는 중' : d.state.on ? '난방 ' + deg(d.state.target) : '난방 꺼짐';
-      readout.classList.toggle('heating', !!d && d.state.on);
-    });
-  }
-
-  return h('section', { class: 'card climate-room' + (main ? ' main' : ''), 'aria-labelledby': headId }, head, lampRow);
+  const temp = h('p', { class: 'room-temp' });
+  const heat = h('p', { class: 'heat-state' });
+  bind(binders, heater, (d, p) => {
+    const cur = d && d.online && d.state.current !== undefined ? deg(d.state.current) : '–';
+    temp.textContent = cur;
+    temp.setAttribute('aria-label', cur === '–' ? '온도 모름' : '실내 ' + cur.replace('°', '도'));
+    // shown, not set: heating is left to the wallpad and voice (Codex 12-09 "난방은 각 방에 표시해주는것만")
+    heat.textContent = !d || !d.online ? '연결 안 됨' : p.busy ? '난방 바꾸는 중' : d.state.on ? '난방 ' + deg(d.state.target) : '난방 꺼짐';
+    heat.classList.toggle('heating', !!d && d.online && d.state.on);
+  });
+  return h('section', { class: 'card room', 'aria-labelledby': headId }, h('h2', { id: headId }, room.name), temp, heat);
 }
 
 /**
- * Draws the three bands into root.
+ * Draws the room cards and, under them, the fans.
  * @param {HTMLElement} root @param {Store} store @param {Layout} layout
  * @returns {Map<string, Updater[]>}
  */
 export function buildRooms(root, store, layout) {
   /** @type {Map<string, Updater[]>} */
   const binders = new Map();
-  const bands = [];
-  if (layout.main) bands.push(h('div', { class: 'band b1' }, roomCard(store, layout.main, true, binders)));
-  if (layout.middle.length) {
-    // each room as wide as its lamps, and never so narrow that its name and
-    // temperature do not fit
-    const widths = layout.middle.map((r) => Math.max(lampsOf(store, r).length, 1.3) + 'fr');
-    bands.push(h('div', { class: 'band b2', style: '--cols:' + widths.join(' ') },
-      ...layout.middle.map((r) => roomCard(store, r, false, binders))));
+  const parts = [];
+  if (layout.rooms.length) {
+    parts.push(h('div', { class: 'room-grid' }, ...layout.rooms.map(({ room, heater }) => roomCard(room, heater, binders))));
   }
-  root.replaceChildren(...bands);
+  for (const { id } of layout.vents) {
+    const c = ventCard(store, id);
+    bind(binders, id, c.update);
+    parts.push(c.el);
+  }
+  root.replaceChildren(...parts);
   return binders;
 }

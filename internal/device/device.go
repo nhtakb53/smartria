@@ -91,6 +91,9 @@ type Hub struct {
 
 	// TimerFailed, if set, hears about an off command a timer could not send.
 	TimerFailed func(id string, err error)
+	// TimersChanged, if set, is called (without locks held) after a timer is
+	// set, removed or fired, so the server can save Timers to a file.
+	TimersChanged func()
 }
 
 type stopper interface{ Stop() bool }
@@ -144,6 +147,9 @@ func (h *Hub) Put(d Device, owner Controller) {
 func (h *Hub) PutAll(ds []Device, owner Controller) {
 	h.mu.Lock()
 	var changed []Device
+	var due []*offTimer
+	var dueIDs []string
+	dropped := false
 	now := h.now()
 	for _, d := range ds {
 		old, existed := h.devices[d.ID]
@@ -166,8 +172,8 @@ func (h *Hub) PutAll(ds []Device, owner Controller) {
 			delete(h.sent, d.ID)
 		}
 		// a device seen off (and not on its way to on) needs no off timer
-		if !d.State.On && !d.Pending {
-			h.dropTimer(d.ID)
+		if !d.State.On && !d.Pending && h.dropTimer(d.ID) {
+			dropped = true
 		}
 		d.Timer = nil
 		if t := h.timers[d.ID]; t != nil {
@@ -177,6 +183,11 @@ func (h *Hub) PutAll(ds []Device, owner Controller) {
 		h.devices[d.ID] = d
 		if owner != nil {
 			h.owner[d.ID] = owner
+		}
+		// a restored timer that came due before the device was known
+		if t := h.timers[d.ID]; t != nil && d.State.On && h.owner[d.ID] != nil && !now.Before(t.Until) {
+			due = append(due, t)
+			dueIDs = append(dueIDs, d.ID)
 		}
 		if !existed || !same(old, d) {
 			changed = append(changed, d)
@@ -189,6 +200,12 @@ func (h *Hub) PutAll(ds []Device, owner Controller) {
 		}
 	}
 	h.mu.Unlock()
+	if dropped {
+		h.timersChanged()
+	}
+	for i, t := range due {
+		go h.fire(dueIDs[i], t) // a command can take seconds; the caller may be the adapter's poll loop
+	}
 	for _, ch := range subs {
 		for _, d := range changed {
 			select {

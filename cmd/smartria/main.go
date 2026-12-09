@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -101,6 +102,24 @@ func run(envPath, cfgDir string, log *slog.Logger) error {
 
 	hub := device.NewHub()
 	hub.TimerFailed = func(id string, err error) { log.Warn("타이머가 끄기 명령을 못 보냄", "device", id, "err", err) }
+	// 끄기 타이머는 파일에 두어 재시작해도 이어 간다. 기기가 알려지기 전에 되살린다.
+	timersPath := filepath.Join(cfgDir, "timers.json")
+	var timersMu sync.Mutex
+	hub.TimersChanged = func() {
+		timersMu.Lock()
+		defer timersMu.Unlock()
+		if err := saveTimers(timersPath, hub.Timers()); err != nil {
+			log.Warn("타이머 저장 실패", "err", err)
+		}
+	}
+	if saved, err := loadTimers(timersPath); err != nil {
+		log.Warn("타이머 파일을 못 읽음", "err", err)
+	} else if len(saved) > 0 {
+		dropped := hub.RestoreTimers(saved)
+		for id, t := range saved {
+			log.Info("타이머 되살림", "device", id, "until", t.Until.Format(time.RFC3339), "dropped", contains(dropped, id))
+		}
+	}
 	// 소스가 모두 처음 상태를 내보내기 전에는 기기 목록이 완전하지 않다고 알린다(/api/devices의 complete)
 	hub.Expect(shome.Source)
 	ad := &shome.Adapter{
@@ -202,4 +221,43 @@ func run(envPath, cfgDir string, log *slog.Logger) error {
 		return err
 	}
 	return nil
+}
+
+// loadTimers reads the saved off timers; no file means none.
+func loadTimers(path string) (map[string]device.Timer, error) {
+	b, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var ts map[string]device.Timer
+	if err := json.Unmarshal(b, &ts); err != nil {
+		return nil, err
+	}
+	return ts, nil
+}
+
+// saveTimers writes the off timers through a temporary file, so a crash
+// mid-write leaves the old file whole.
+func saveTimers(path string, ts map[string]device.Timer) error {
+	b, err := json.MarshalIndent(ts, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, append(b, '\n'), 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
 }
