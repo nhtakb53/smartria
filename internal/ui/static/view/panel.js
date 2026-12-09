@@ -5,7 +5,7 @@
 // they are pressed on the plan itself.
 
 import { h, deg } from './dom.js';
-import { controlFor, kindOf, changedText, stateWord } from './controls.js';
+import { controlFor, kindOf, changedText, stateWord, busyText } from './controls.js';
 
 /**
  * @typedef {import('../store.js').Store} Store
@@ -55,7 +55,10 @@ export function buildRoom(root, store, room) {
       if (d && at > bestAt) { best = d; bestAt = at; }
     }
     const c = changedText(best);
-    recent.textContent = best && c ? best.name + ' ' + stateWord(best) + ' · ' + c.when + (c.by ? ' ' + c.by + '에서' : '') : '';
+    // a command still on its way is not done yet (원칙 3): "켜는 중", not "켜짐"
+    const p = best ? store.progress(best.id) : undefined;
+    const word = best && p && p.busy ? busyText(p, best.state.on) : best ? stateWord(best) : '';
+    recent.textContent = best && c ? best.name + ' ' + word + ' · ' + c.when + (c.by ? ' ' + c.by + '에서' : '') : '';
     recent.hidden = !c;
   };
   for (const id of room.devices) bind(binders, id, showRecent);
