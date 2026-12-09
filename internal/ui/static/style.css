@@ -133,7 +133,7 @@ button.lost { cursor: default; }
 }
 
 /* ---- the idle screen: a picture, the clock and the date (view/idle.js) ------ */
-.idle { position: fixed; z-index: 5; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; background: var(--base); touch-action: none; cursor: pointer; }
+.idle { position: fixed; z-index: 5; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; background: #131412; touch-action: none; cursor: pointer; }
 .idle .photo { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.2s ease; }
 .idle .photo.shown { opacity: 1; }
 /* on a photo: a plain charcoal card under the clock keeps it readable */
@@ -141,10 +141,14 @@ button.lost { cursor: default; }
 .idle-time { font-size: 150px; font-weight: 600; line-height: 1.05; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .idle-date { margin-top: 2px; color: var(--muted); font-size: 44px; font-weight: 600; letter-spacing: -.02em; }
 /* on a light picture (the family picture's cream): dark ink in the empty left part */
+/* a plain side (the family picture on its dark ground): the big clock stands
+   free in the left half */
+.idle.plain .idle-clock { top: 0; bottom: 0; left: 0; width: 48%; justify-content: center; align-items: center; padding: 0 0 12px; background: none; border-radius: 0; }
+.idle.plain .idle-time { font-size: 180px; }
+.idle.plain .idle-date { margin-top: 4px; font-size: 56px; }
 .idle.light { background: var(--cream); }
-.idle.light .idle-clock { top: 0; bottom: 0; left: 0; width: 48%; justify-content: center; align-items: center; padding: 0 0 12px; background: none; border-radius: 0; color: var(--feed); }
-.idle.light .idle-time { font-size: 180px; }
-.idle.light .idle-date { margin-top: 4px; color: var(--feed-muted); font-size: 56px; }
+.idle.light .idle-clock { color: var(--feed); }
+.idle.light .idle-date { color: var(--feed-muted); }
 .night .idle { filter: brightness(.55); }
 
 /* ---- tablets and phones ------------------------------------------------------ */
@@ -182,8 +186,8 @@ button.lost { cursor: default; }
   .feed-words { align-items: center; text-align: center; }
   .feed-words .last { font-size: 12px; }
   .room-temp { font-size: 48px; }
-  .idle-time, .idle.light .idle-time { font-size: 72px; }
-  .idle-date, .idle.light .idle-date { font-size: 18px; }
+  .idle-time, .idle.plain .idle-time { font-size: 72px; }
+  .idle-date, .idle.plain .idle-date { font-size: 18px; }
 }
 
 /* ---- Nest Hub (1024x600) and wider: everything at least 64px ---------------- */
