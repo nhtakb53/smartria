@@ -32,7 +32,7 @@ smartria(스마트리아)는 아파트 월패드 기기를 Google Nest Hub 음�
 
 | 폴더 | 내용 |
 |---|---|
-| `cmd/smartria/`, `internal/` | smartria Go 서버. `internal/shome`(sHome 클라이언트와 어댑터), `internal/device`(기기 상태와 구독), `internal/web`(내부 API), `internal/wol`(집 PC 켜기, Wake-on-LAN), `internal/tuya`(Tuya 로컬 프로토콜 3.4), `internal/feeder`(자동급식기), `internal/ui`(대시보드 화면, embed) |
+| `cmd/smartria/`, `internal/` | smartria Go 서버. `internal/shome`(sHome 클라이언트와 어댑터), `internal/device`(기기 상태와 구독), `internal/web`(내부 API), `internal/wol`(집 PC 켜기, Wake-on-LAN), `internal/tuya`(Tuya 로컬 프로토콜 3.4), `internal/feeder`(자동급식기), `internal/mate`(나비엔 온수매트 블루투스 전원), `internal/ui`(대시보드 화면, embed) |
 | `deploy/smartria.service` | Jetson systemd 유닛. 바이너리 `~/smartria/bin/smartria`, 설정 `~/.config/smartria/smartria.env`(Jetson) |
 | `deploy/smartria-neighbor.*` | Nest Hub와 IPv6 이웃을 이어 주는 서비스(root, `/usr/local/sbin/smartria-neighbor`) |
 | `sidecar/matter-bridge/` | Matter 브리지(Node, matter.js, Docker) |
@@ -41,6 +41,7 @@ smartria(스마트리아)는 아파트 월패드 기기를 Google Nest Hub 음�
 | `docs/design.md` | 설계 초안 |
 | `docs/dashboard.md` | 대시보드(Hub·태블릿·폰 화면) 설계. 근거 조사는 `docs/research/09-dashboard.md` |
 | `docs/research/` | 조사와 실측 결과 |
+| `cmd/matecheck/` | Jetson에서 온수매트 상태를 읽고 `-power on|off`로 켜고 끄는 확인 도구. 매트 주소와 ID는 Jetson `~/.config/smartria/mate.env` |
 | `cmd/smartria-demo/` | 가짜 기기로 대시보드를 띄우는 서버(집 PC localhost:8731). `go run ./cmd/smartria-demo` 뒤 `http://127.0.0.1:8731/ui/#t=demo` |
 | `experiments/uicheck/` | 대시보드 화면을 헤드리스 Edge로 눌러 보는 확인 스크립트(Node, 패키지 없음) |
 | `experiments/hubcheck/` | Nest Hub 확인 도구(Go 별도 모듈). 사용법은 그 폴더 README |
