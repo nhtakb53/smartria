@@ -6,8 +6,10 @@
 // swipe left or right turns to the next or the last one; a tap goes back to
 // the buttons, and that tap presses nothing.
 //
-// On a light picture (the family picture on its cream ground) the clock is
-// dark ink standing free on the left; on a photo it sits on a charcoal card.
+// A picture with a plain left side (the family picture, now on a dark ground:
+// 12-09 "빛감지는 잘되는데 밝은 배경이라 눈부셔", "원래 시계떠잇던것도 어두운
+// 배경이야") gets the big clock standing free there; on a busy photo it sits
+// on a charcoal card. A plain light side (the old cream picture) takes dark ink.
 //
 // Photos (1024x600) come from the server's settings folder by token
 // (/api/photos), like the pictures on the buttons. Without photos the idle
@@ -97,7 +99,9 @@ export function startIdle(root, token, forced) {
       const next = imgs[1 - front];
       next.src = url;
       await next.decode().catch(() => {});
-      root.classList.toggle('light', light(next));
+      const g = ground(next);
+      root.classList.toggle('plain', g.plain);
+      root.classList.toggle('light', g.light);
       next.classList.add('shown');
       imgs[front].classList.remove('shown');
       front = 1 - front;
@@ -108,8 +112,11 @@ export function startIdle(root, token, forced) {
     load(after).catch(() => {}); // ready for the next turn
   }
 
-  /** Whether the left part of the picture, under the clock, is light. @param {HTMLImageElement} img */
-  function light(img) {
+  /**
+   * The left part of the picture, under the clock: plain (one colour) or not,
+   * light or dark. @param {HTMLImageElement} img
+   */
+  function ground(img) {
     try {
       const c = document.createElement('canvas');
       c.width = 32;
@@ -118,10 +125,17 @@ export function startIdle(root, token, forced) {
       g.drawImage(img, 0, 0, 32, 19);
       const d = g.getImageData(0, 0, 13, 19).data;
       let sum = 0;
-      for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
-      return sum / (d.length / 4) > 170;
+      let sq = 0;
+      const n = d.length / 4;
+      for (let i = 0; i < d.length; i += 4) {
+        const y = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+        sum += y;
+        sq += y * y;
+      }
+      const mean = sum / n;
+      return { plain: sq / n - mean * mean < 150, light: mean > 170 };
     } catch (e) {
-      return false;
+      return { plain: false, light: false };
     }
   }
 
