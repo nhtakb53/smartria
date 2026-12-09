@@ -31,7 +31,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
-h2 { margin: 0; font-size: 21px; font-weight: 600; letter-spacing: -.04em; }
+h2 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.04em; }
 button {
   min-width: 0; min-height: var(--tap); padding: 0 10px;
   font: inherit; color: var(--ink); background: var(--tile);
@@ -47,7 +47,7 @@ button:disabled { cursor: default; }
 .ic { width: 26px; height: 26px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
 .dashboard {
-  display: grid; grid-template-columns: minmax(0, 1fr) 236px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 256px;
   gap: 7px; padding: 7px; min-height: 100vh; min-height: 100dvh;
 }
 .no-side .dashboard { grid-template-columns: minmax(0, 1fr); }
@@ -62,60 +62,60 @@ button:disabled { cursor: default; }
 .climate-room { display: grid; grid-template-rows: auto minmax(var(--tap), 1fr); gap: 8px; padding: 10px; }
 .climate-room header { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .heat-readout { display: inline-flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 2px 6px; color: var(--muted); white-space: nowrap; }
-.current-temp { font-weight: 600; font-size: 17px; color: var(--ink); font-variant-numeric: tabular-nums; }
-.heat-state { font-size: 13px; }
+.current-temp { font-weight: 600; font-size: 21px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.heat-state { font-size: 16px; }
 .heat-readout.heating .heat-state { color: var(--heat); }
-.main h2 { font-size: 26px; }
-.main .current-temp { font-size: 21px; }
-.main .heat-state { font-size: 15px; }
+.main h2 { font-size: 28px; }
+.main .current-temp { font-size: 24px; }
+.main .heat-state { font-size: 17px; }
 
 /* lamps: the bulb (or the lit dog) above the name; each at least a tap wide,
    a narrow room wraps them onto a second row */
 .lamps { display: grid; grid-template-columns: repeat(auto-fit, minmax(var(--tap), 1fr)); gap: 8px; }
-.lamp { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; line-height: 1.15; padding-inline: 4px; font-size: 18px; }
-.lamp .ic { width: 34px; height: 34px; color: var(--muted); }
+.lamp { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; line-height: 1.15; padding-inline: 4px; font-size: 25px; font-weight: 600; letter-spacing: -.02em; }
+.lamp .ic { width: 52px; height: 52px; stroke-width: 1.5; color: var(--muted); }
 /* a lit lamp glows a little from inside: the one glow on the screen */
 .lamp[aria-checked="true"] { border-color: var(--warm-line); background: var(--warm-tile); color: var(--warm); box-shadow: inset 0 0 26px var(--warm-glow); }
 .lamp[aria-checked="true"] .ic { color: var(--warm); }
 .lamp-art .lamp[aria-checked="true"] .ic { display: none; }
 .lamp-art .lamp[aria-checked="true"]::before {
-  content: ""; width: 48px; height: 48px; flex: none;
+  content: ""; width: 84px; height: 84px; flex: none;
   background: var(--lamp-art) center / contain no-repeat;
 }
 
 /* ---- a fan: 끔·2단·3단 and the timer (view/vent.js) -------------------------- */
 .vent { display: flex; align-items: center; gap: 14px; padding: 8px 10px 8px 16px; }
-.vent h2 { flex: none; font-size: 19px; white-space: nowrap; }
+.vent h2 { flex: none; font-size: 22px; white-space: nowrap; }
 .segments, .timer-buttons { display: grid; grid-template-columns: repeat(3, minmax(var(--tap), 1fr)); gap: 6px; }
 .segments { flex: 1; }
-.segments button, .timer-buttons button { font-size: 19px; color: var(--muted); }
+.segments button, .timer-buttons button { font-size: 22px; font-weight: 600; color: var(--muted); }
 .segments button[aria-pressed="true"], .timer-buttons button[aria-pressed="true"] { background: var(--sage-tile); border-color: var(--sage-line); color: var(--sage); font-weight: 600; }
-.external-speed { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.external-speed { font-size: 15px; color: var(--muted); white-space: nowrap; }
 .vent-timer { flex: 1.15; display: flex; align-items: center; gap: 10px; }
 .timer-buttons { flex: 1; }
-.timer-state { font-size: 15px; color: var(--muted); white-space: nowrap; }
+.timer-state { font-size: 17px; color: var(--muted); white-space: nowrap; }
 .timer-state.set { color: var(--sage); font-weight: 600; }
 
 /* ---- the right-hand column: the family picture and the feed button --------- */
-aside { grid-column: 2; grid-row: 1; display: grid; grid-template-rows: minmax(0, 1fr); gap: 7px; min-width: 0; }
+aside { grid-column: 2; grid-row: 1; display: grid; grid-template-rows: minmax(0, 1fr); grid-auto-rows: auto; gap: 7px; min-width: 0; }
 .feeder { display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; }
 .feeder.no-portrait { grid-template-rows: minmax(0, 1fr); }
 .portrait { display: grid; place-items: center; min-height: 0; background: var(--cream); }
 .portrait img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
 .feed-action {
   display: flex; align-items: center; justify-content: flex-start; gap: 10px;
-  min-height: 112px; padding: 0 12px; border-radius: 0;
+  min-height: 100px; padding: 0 12px; border-radius: 0;
   background: var(--feed-tile); color: var(--feed);
-  font-size: 21px; font-weight: 600; letter-spacing: -.035em;
+  font-size: 24px; font-weight: 600; letter-spacing: -.035em;
 }
 .feeder.no-portrait .feed-action { justify-content: center; }
-.feed-art { width: auto; height: 84px; object-fit: contain; flex: none; }
+.feed-art { width: auto; height: 88px; object-fit: contain; flex: none; }
 .feed-action .ic { width: 40px; height: 40px; }
 .feed-action:disabled { background: var(--sage-tile); color: var(--sage); }
 .feed-action:disabled .last { color: var(--muted); }
 .feed-action:focus-visible { outline-color: var(--feed); }
 .feed-words { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
-.feed-words .last { color: var(--feed-muted); font-size: 14px; font-weight: 400; letter-spacing: 0; }
+.feed-words .last { color: var(--feed-muted); font-size: 15px; font-weight: 400; letter-spacing: 0; }
 
 /* ---- waiting, lost, offline, night ------------------------------------------ */
 /* a command is shown as on its way until the device says so (원칙 3) */
@@ -147,13 +147,13 @@ button.lost { cursor: default; }
 .idle .photo.shown { opacity: 1; }
 /* on a photo: a plain charcoal card under the clock keeps it readable */
 .idle-clock { position: absolute; left: 22px; bottom: 22px; display: flex; flex-direction: column; margin: 0; padding: 6px 26px 16px; border-radius: 22px; background: rgba(27, 28, 26, .64); }
-.idle-time { font-size: 136px; font-weight: 600; line-height: 1.05; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.idle-date { margin-top: 2px; color: var(--muted); font-size: 32px; font-weight: 600; letter-spacing: -.02em; }
+.idle-time { font-size: 150px; font-weight: 600; line-height: 1.05; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.idle-date { margin-top: 2px; color: var(--muted); font-size: 44px; font-weight: 600; letter-spacing: -.02em; }
 /* on a light picture (the family picture's cream): dark ink in the empty left part */
 .idle.light { background: var(--cream); }
-.idle.light .idle-clock { top: 0; bottom: 0; left: 0; width: 41%; justify-content: center; align-items: center; padding: 0 0 12px; background: none; border-radius: 0; color: var(--feed); }
-.idle.light .idle-time { font-size: 146px; }
-.idle.light .idle-date { color: var(--feed-muted); font-size: 36px; }
+.idle.light .idle-clock { top: 0; bottom: 0; left: 0; width: 48%; justify-content: center; align-items: center; padding: 0 0 12px; background: none; border-radius: 0; color: var(--feed); }
+.idle.light .idle-time { font-size: 180px; }
+.idle.light .idle-date { margin-top: 4px; color: var(--feed-muted); font-size: 56px; }
 .night .idle { filter: brightness(.55); }
 
 /* ---- tablets and phones ------------------------------------------------------ */
@@ -176,16 +176,16 @@ button.lost { cursor: default; }
   .card { border-radius: 14px; }
   .climate-room { padding: 9px; gap: 7px; }
   .lamps { gap: 6px; }
-  .lamp { min-height: 84px; font-size: 16px; }
-  .lamp .ic { width: 26px; height: 26px; }
-  .lamp-art .lamp[aria-checked="true"]::before { width: 34px; height: 34px; }
+  .lamp { min-height: 96px; font-size: 18px; gap: 4px; }
+  .lamp .ic { width: 32px; height: 32px; }
+  .lamp-art .lamp[aria-checked="true"]::before { width: 46px; height: 46px; }
   .vent { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 6px; padding: 9px; }
   .vent-timer { display: contents; }
   .vent .timer-state { grid-column: 2; grid-row: 1; }
   .vent .segments, .vent .external-speed, .vent .timer-buttons { grid-column: 1 / -1; }
   /* three to a row in half a phone: a little narrower than a tap, still tall */
   .segments, .timer-buttons { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-  .segments button, .timer-buttons button { padding: 0; font-size: 16px; white-space: nowrap; }
+  .segments button, .timer-buttons button { padding: 0; font-size: 18px; white-space: nowrap; }
 }
 @media (max-width: 480px) {
   .feeder { grid-template-rows: 100px; }
@@ -210,7 +210,13 @@ button.lost { cursor: default; }
    (app.js fit()), so --vh is the window's height in the page's own pixels. */
 @media (min-width: 871px) {
   .dashboard { height: var(--vh, 100vh); min-height: 0; grid-template-rows: minmax(0, 1fr); }
-  .segments button, .timer-buttons button { min-height: 80px; }
+  /* the fan in the narrow column: its name and timer on top, then the
+     speeds, then the times, three to a row */
+  aside .vent { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 10px; }
+  aside .vent-timer { display: contents; }
+  aside .vent .timer-state { grid-column: 2; grid-row: 1; }
+  aside .vent .segments, aside .vent .external-speed, aside .vent .timer-buttons { grid-column: 1 / -1; }
+  aside .vent .segments button, aside .vent .timer-buttons button { padding: 0; }
 }
 
 /* ---- a tablet upright (681–870px wide, 860px+ tall) ---------------------------
