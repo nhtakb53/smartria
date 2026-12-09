@@ -1,8 +1,9 @@
 // @ts-check
-// The rooms, in three bands (private/dashboard-concept, 2026-12-09):
+// The rooms, in two bands (private/dashboard-concept, 2026-12-09):
 //   1. the room with the most lamps, across the width (우리 집: 거실)
 //   2. the other rooms with lamps, side by side (침실, 옷방, 컴터방)
-//   3. the fans, one row each (주방 환기)
+// The fans (주방 환기) go to the right-hand column, under the family picture
+// (view/side.js), where the washer and dryer were to be.
 // A room card has its name and, shown only, its temperature and heating,
 // then a button per lamp. Only what works is drawn: devices smartria does
 // not reach yet (the air conditioners, the purifier, the washer) get no place
@@ -13,7 +14,6 @@
 
 import { h, deg, icon } from './dom.js';
 import { kind, waitWord, flip, mark } from './controls.js';
-import { ventCard } from './vent.js';
 
 /**
  * @typedef {import('../store.js').Store} Store
@@ -145,13 +145,6 @@ export function buildRooms(root, store, layout) {
     const widths = layout.middle.map((r) => Math.max(lampsOf(store, r).length, 1.3) + 'fr');
     bands.push(h('div', { class: 'band b2', style: '--cols:' + widths.join(' ') },
       ...layout.middle.map((r) => roomCard(store, r, false, binders))));
-  }
-  if (layout.vents.length) {
-    bands.push(h('div', { class: 'band b3' }, ...layout.vents.map(({ id }) => {
-      const c = ventCard(store, id);
-      bind(binders, id, c.update);
-      return c.el;
-    })));
   }
   root.replaceChildren(...bands);
   return binders;

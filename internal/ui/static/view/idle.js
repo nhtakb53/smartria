@@ -1,6 +1,6 @@
 // @ts-check
 // The idle screen (2026-12-09 "대기화면은 사진이랑 시계가 메인이되고
-// 넘어갈수있게", "3명있는거", "시계랑 날짜좀 크게"): after two minutes with no
+// 넘어갈수있게", "3명있는거", "시계랑 날짜좀 크게", "1분으로"): after a minute with no
 // touch, a picture fills the screen with a big clock and the date over it.
 // With several pictures they change on their own every 30 seconds, and a
 // swipe left or right turns to the next or the last one; a tap goes back to
@@ -16,7 +16,7 @@
 
 import { hm } from './dom.js';
 
-const IDLE_MS = 2 * 60 * 1000;
+const IDLE_MS = 60 * 1000;
 const EVERY_MS = 30 * 1000;
 const SWIPE_PX = 60;
 const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -182,7 +182,7 @@ export function startIdle(root, token, forced) {
   root.addEventListener('pointercancel', () => { down = null; });
   root.addEventListener('click', (e) => e.stopPropagation());
   root.addEventListener('contextmenu', (e) => e.preventDefault());
-  // any touch on the buttons starts the two minutes again
+  // any touch on the buttons starts the minute again
   document.addEventListener('pointerdown', () => { if (root.hidden) awake(); }, true);
   addEventListener('resize', awake);
 
