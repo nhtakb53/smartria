@@ -4,6 +4,12 @@
 // 1단은 안킴"); a fan set to 1단 elsewhere shows "지금 1단". sHome flow
 // rate 3 is 1단 (약), 2 is 2단, 1 is 3단 (강): device speeds low, medium, high.
 //
+// Titled just "환기" (12-09 사용자 "저거 환기 그냥 환기 로 해주고"); the
+// device keeps its name for voice. A command on its way spins on the asked-for
+// button, with no words: the wallpad takes 7 to 12 seconds and a line of text
+// coming and going moved the buttons ("ui 왓다갓다 거리자나"). The notes
+// ("지금 1단", "연결 안 됨") sit beside the title, in a column of fixed width.
+//
 // The wallpad has no fan timer, so the server keeps one (device.SetTimer) and
 // sends "off" when the time comes. A timer on a fan that is off starts it at
 // 2단. Pressing the chosen time again removes the timer; "끔" removes it too.
@@ -22,7 +28,7 @@ const START = 'medium'; // the usual speed
 
 /** @param {Store} store @param {string} id @returns {{el: HTMLElement, update: Updater}} */
 export function ventCard(store, id) {
-  const title = h('h2', { id: 'vent-' + id });
+  const title = h('h2', { id: 'vent-' + id }, '환기');
   /** @type {Map<string, HTMLElement>} */
   const speeds = new Map();
   const seg = h('div', { class: 'segments', role: 'group', 'aria-label': '환기 세기' });
@@ -58,20 +64,20 @@ export function ventCard(store, id) {
     tseg.append(b);
   }
   const el = h('section', { class: 'card vent', 'aria-labelledby': 'vent-' + id },
-    title, seg, note, h('div', { class: 'vent-timer' }, state, tseg));
+    h('div', { class: 'vent-head' }, title, note), seg, h('div', { class: 'vent-timer' }, state, tseg));
 
   /** @type {Updater} */
   const update = (d, p) => {
-    title.textContent = d ? d.name : id;
     const cur = !d ? '' : d.state.on ? d.state.speed || 'low' : 'off';
     // while pending, the server already shows the asked-for speed
     const want = p.want ? (p.want.on === false ? 'off' : p.want.speed || '') : p.busy ? cur : '';
     for (const [v, b] of speeds) {
       b.setAttribute('aria-pressed', String(v === cur && !p.busy));
       b.classList.toggle('wanted', p.busy && v === want);
+      b.setAttribute('aria-busy', String(p.busy && v === want));
       b.toggleAttribute('disabled', !d || !d.online);
     }
-    note.textContent = !d ? '' : !d.online ? '연결 안 됨' : p.slow ? '월패드 기다리는 중' : cur === 'low' && !p.busy ? '지금 1단' : '';
+    note.textContent = !d ? '' : !d.online ? '연결 안 됨' : cur === 'low' && !p.busy ? '지금 1단' : '';
     note.hidden = !note.textContent;
     const t = d && d.timer;
     const until = t ? new Date(t.until) : null;
