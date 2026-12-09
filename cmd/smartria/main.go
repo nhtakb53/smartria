@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -22,6 +23,7 @@ import (
 
 	"github.com/nhtakb53/smartria/internal/device"
 	"github.com/nhtakb53/smartria/internal/feeder"
+	"github.com/nhtakb53/smartria/internal/mate"
 	"github.com/nhtakb53/smartria/internal/shome"
 	"github.com/nhtakb53/smartria/internal/tuya"
 	"github.com/nhtakb53/smartria/internal/ui"
@@ -185,6 +187,27 @@ func run(envPath, cfgDir string, log *slog.Logger) error {
 		}
 		hub.Expect(fd.Source())
 		go fd.Run(ctx)
+	}
+
+	// 나비엔 온수매트(블루투스, USB 동글). 설정 폴더에 mate.env(MATE_ADDR, MATE_ID)가 있을 때만 켠다.
+	// 음성(Google Home)으로 켜고 끄는 스위치다. 10분마다 한 번 상태를 읽는다.
+	if menv, err := readEnv(filepath.Join(cfgDir, "mate.env")); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("mate.env: %w", err)
+	} else if err == nil {
+		id, err := hex.DecodeString(menv["MATE_ID"])
+		if err != nil || len(id) != 6 || menv["MATE_ADDR"] == "" {
+			return errors.New("mate.env: MATE_ADDR와 6바이트 16진수 MATE_ID가 필요하다")
+		}
+		name := menv["MATE_NAME"]
+		if name == "" {
+			name = "매트"
+		}
+		mlog := log.With("src", "mate")
+		cl := &mate.Client{Addr: menv["MATE_ADDR"], Tries: 10, Log: mlog}
+		copy(cl.ID[:], id)
+		mt := &mate.Mat{ID: "mate", Name: name, Client: cl, Hub: hub, Log: mlog}
+		hub.Expect(mt.Source())
+		go mt.Run(ctx)
 	}
 
 	// 화면(Nest Hub, 폰)은 /ui/로 열고, 화면마다 SCREEN_TOKENS의 토큰 하나를 주소 끝 #t=…로 넘긴다.
