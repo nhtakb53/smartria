@@ -54,6 +54,17 @@
 - Nest Hub가 ipTIME 와이파이로 옮겨 붙으면 Jetson과 같은 쪽이 되어 우회 없이 통한다. 다만 SSID가 같아서 어느 AP에 붙을지 고를 수 없다.
 - 공유기를 바꾼다면: KT 와이파이를 끄고, 메시를 AP 모드로 KT에 붙여 와이파이를 모두 맡기고, Jetson과 SmartThings Station을 메시 본체에 유선으로 꽂는 구성을 생각하고 있다. AP 모드에서 IPv6 멀티캐스트를 넘긴다고 공식 문서로 밝힌 국내 판매 메시는 찾지 못했다. 후보(ASUS AiMesh, TP-Link Deco 등)는 사기 전에 이 문서의 시험을 해 봐야 한다.
 
+## Jetson 와이파이 (2026-12-13)
+
+매트 가까이로 Jetson을 옮기려고 USB 허브(VIA Labs)에 블루투스 동글(CSR8510)과 와이파이 동글을 함께 꽂았다. Jetson USB 포트가 하나뿐이다.
+
+- 와이파이 동글은 Realtek RTL8188FU(0bda:f179, 2.4GHz 전용)다. JetPack 5(커널 5.10)에는 드라이버가 없다(리눅스 본선은 6.2부터 rtl8xxxu로 지원).
+- `kelebek333/rtl8188fu`(커밋 cefa918)를 Jetson `~/smartria/src/rtl8188fu`에 받아 DKMS로 설치했다(`dkms status`: rtl8188fu 1.0 installed). 펌웨어는 `/lib/firmware/rtlwifi/rtl8188fufw.bin`. 장치 ID로 부팅 때 자동으로 올라온다(modules.alias 확인, 재부팅 시험은 아직).
+- 연결은 NetworkManager `home-wifi`(`/etc/NetworkManager/system-connections/`, root 0600, 자동 연결). 와이파이 이름과 비밀번호는 저장소에 두지 않는다. 같은 대역에서 DHCP로 172.30.1.48을 받았다. 유선이 꽂혀 있는 동안은 유선이 기본 경로다(metric 100 대 600).
+- 절전을 켜 두면 집 PC에서 와이파이 주소로 핑이 평균 86ms였다. `/etc/modprobe.d/rtl8188fu.conf`에 `rtw_power_mgnt=0 rtw_enusbss=0`, 연결에 `wifi.powersave 2`를 넣자 1.7ms가 됐다.
+- 와이파이를 켠 채로 매트 읽기 4번이 모두 됐다(5.0~9.3초). 두 동글이 같은 2.4GHz를 쓰지만 아직 문제는 보이지 않았다.
+- 유선을 빼고 옮길 때 바꿀 것: `smartria-neighbor`의 `IFACE=eth0`을 `wlan0`으로, Hub 화면(`hubcheck cast`)의 주소를 와이파이 주소로. 공유기에서 와이파이 주소를 고정해 두면 좋다.
+
 ## 출처
 
 - [ipTIME FAQ: IPv6 지원](https://iptime.com/support/faq/27999)
