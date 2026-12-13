@@ -64,7 +64,8 @@
 - 절전을 켜 두면 집 PC에서 와이파이 주소로 핑이 평균 86ms였다. `/etc/modprobe.d/rtl8188fu.conf`에 `rtw_power_mgnt=0 rtw_enusbss=0`, 연결에 `wifi.powersave 2`를 넣자 1.7ms가 됐다.
 - 와이파이를 켠 채로 매트 읽기 4번이 모두 됐다(5.0~9.3초). 두 동글이 같은 2.4GHz를 쓰지만 아직 문제는 보이지 않았다.
 - 와이파이를 켜자 Matter 브리지가 wlan0 쪽 IPv6 주소도 mDNS로 알렸다. Hub가 그 주소를 고르면 `smartria-neighbor`(eth0만 맡음)의 도움을 못 받아 연결이 안 될 수 있어서(추정), Jetson `~/smartria/matter-bridge/docker-compose.yml`에서 `MATTER_MDNS_NETWORKINTERFACE: "eth0"`의 주석을 풀었다(16:29, 백업 `~/smartria/backup/20261213-before-mdns-eth0`). 다시 띄운 1초 뒤 Hub 구독이 그대로 이어졌고 6분 동안 끊기지 않았다. 저장소 기본값은 모든 인터페이스 그대로다.
-- 유선을 빼고 옮길 때 바꿀 것: 위 `MATTER_MDNS_NETWORKINTERFACE`를 `wlan0`으로(브리지 다시 띄움), `smartria-neighbor`의 `IFACE=eth0`을 `wlan0`으로, Hub 화면(`hubcheck cast`)의 주소를 와이파이 주소로. 공유기에서 와이파이 주소를 고정해 두면 좋다.
+- 16:42 옮기려고 끄기 전에 와이파이용으로 바꿨다: 브리지 `MATTER_MDNS_NETWORKINTERFACE`를 `wlan0`으로(eth0 판 백업 `~/smartria/backup/20261213-before-mdns-eth0/docker-compose.eth0.yml`), `smartria-neighbor`는 덧붙임 설정 `/etc/systemd/system/smartria-neighbor.service.d/iface.conf`(`IFACE=wlan0`, 유선으로 돌아가면 지운다). 그다음 `systemctl poweroff`. Hub 화면은 옮긴 뒤 와이파이 주소로 다시 띄운다.
+- 유선을 빼고 옮길 때 바꿀 것(위에서 함): 위 `MATTER_MDNS_NETWORKINTERFACE`를 `wlan0`으로(브리지 다시 띄움), `smartria-neighbor`의 `IFACE=eth0`을 `wlan0`으로, Hub 화면(`hubcheck cast`)의 주소를 와이파이 주소로. 공유기에서 와이파이 주소를 고정해 두면 좋다.
 
 ## 출처
 

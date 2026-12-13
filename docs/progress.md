@@ -59,3 +59,4 @@
 - 2026-12-09 23:45 [Windows] 온수매트를 서버의 켜기·끄기 스위치 "매트"로 붙여 Matter 브리지로 Google Home에 내보냄(internal/mate Mat, cmd/smartria mate.env). 서버 API로 끄기 8초·켜기 7초 확인, 브리지가 상태를 전달함. 동글이 광고를 잘 못 들어서 모를 때만 스캔하고 첫 연결 뒤 Trusted로 남김. 10분마다 상태 읽기, 실패하면 1분 뒤
 - 2026-12-13 15:40 [Windows] Jetson 와이파이 동글(RTL8188FU) 드라이버를 DKMS로 설치하고 집 와이파이에 연결(172.30.1.48), 절전을 꺼서 핑 86ms→1.7ms. 같은 허브의 블루투스로 매트 읽기 4번 정상. 옮길 때 바꿀 곳은 research/08에 적음
 - 2026-12-13 16:36 [Windows] Matter 브리지 mDNS를 eth0으로 고정(Jetson compose, 백업 후). 와이파이 쪽 IPv6를 Google에 알리지 않게. 다시 띄운 뒤 Hub 구독이 1초 만에 이어지고 6분간 끊김·경고 없음. Google 명령 기록 확인: 12-10 이후 매트 8번 모두 성공
+- 2026-12-13 16:43 [Windows] Jetson을 옮기려고 끔. 끄기 전에 브리지 mDNS와 smartria-neighbor를 wlan0으로 바꿈(백업, 덧붙임 설정). 옮긴 뒤 와이파이로 붙는지, Hub 화면 다시 띄우기는 남음
