@@ -11,7 +11,7 @@
 
 - 두 공유기가 **같은 이름의 SSID**를 각자 내보낸다. 메시가 아니라 독립 AP 두 대다. 기기는 처음 붙은 AP에 계속 붙어 있고, 폰은 두 AP를 오간다(같은 폰이 시간에 따라 양쪽 목록에 보였다).
 - 2.4GHz 채널이 겹쳤다. KT는 자동(그때 4번, 20MHz), ipTIME은 1번 40MHz. 2026-12-02 23:35 ipTIME 2.4GHz를 11번 고정, 20MHz로 바꿨다. 폭을 바꾸면 ipTIME이 자동 채널을 스스로 켜서, 고정으로 한 번 더 적용했다.
-- 고정 주소: Jetson은 KT 공유기의 수동 IP 할당(DHCP 예약)으로 172.30.1.33(2026-12-02). 집 PC는 Windows에서 172.30.1.110을 직접 고정해 두었다. KT의 DHCP 범위(1~100, 128~148) 밖이라 겹치지 않는다. KT의 예약은 DHCP 범위 안의 주소만 받는다.
+- 고정 주소: Jetson은 KT 공유기의 수동 IP 할당(DHCP 예약)으로 172.30.1.33(2026-12-02). 집 PC는 Windows에서 172.30.1.110을 직접 고정해 두었다. KT의 DHCP 범위(1~100, 128~148) 밖이라 겹치지 않는다. KT의 예약은 DHCP 범위 안의 주소만 받는다. 2026-12-13 Jetson을 와이파이로 옮긴 뒤로는 172.30.1.48(DHCP, 예약 전)이다.
 - Matter 관련 기기 위치(2026-12-02 22시 기준)
   - Jetson(브리지): ipTIME LAN(유선)
   - SmartThings Station(Thread 보더 라우터): ipTIME 쪽
@@ -65,6 +65,8 @@
 - 와이파이를 켠 채로 매트 읽기 4번이 모두 됐다(5.0~9.3초). 두 동글이 같은 2.4GHz를 쓰지만 아직 문제는 보이지 않았다.
 - 와이파이를 켜자 Matter 브리지가 wlan0 쪽 IPv6 주소도 mDNS로 알렸다. Hub가 그 주소를 고르면 `smartria-neighbor`(eth0만 맡음)의 도움을 못 받아 연결이 안 될 수 있어서(추정), Jetson `~/smartria/matter-bridge/docker-compose.yml`에서 `MATTER_MDNS_NETWORKINTERFACE: "eth0"`의 주석을 풀었다(16:29, 백업 `~/smartria/backup/20261213-before-mdns-eth0`). 다시 띄운 1초 뒤 Hub 구독이 그대로 이어졌고 6분 동안 끊기지 않았다. 저장소 기본값은 모든 인터페이스 그대로다.
 - 16:42 옮기려고 끄기 전에 와이파이용으로 바꿨다: 브리지 `MATTER_MDNS_NETWORKINTERFACE`를 `wlan0`으로(eth0 판 백업 `~/smartria/backup/20261213-before-mdns-eth0/docker-compose.eth0.yml`), `smartria-neighbor`는 덧붙임 설정 `/etc/systemd/system/smartria-neighbor.service.d/iface.conf`(`IFACE=wlan0`, 유선으로 돌아가면 지운다). 그다음 `systemctl poweroff`. Hub 화면은 옮긴 뒤 와이파이 주소로 다시 띄운다.
+- 17:03 옮긴 자리에서 켰다(유선 없음). 와이파이가 스스로 붙어 172.30.1.48을 다시 받았다(신호 84, 채널 4, 절전 꺼짐 유지). Matter 브리지는 켜진 13초 뒤 Hub 구독을 받았고, `smartria-neighbor`는 wlan0에서 Hub를 찾았다. 기기 16개 모두 연결. 매트 신호는 -65dBm(전 자리 -87~-90)이고 읽기 3.0~7.1초. 17:07 사용자가 Google로 매트를 켜고(10초) 껐다(6초). Hub 화면은 `http://172.30.1.48:8730/ui/`로 다시 띄웠다. 집 PC의 SSH 호스트 키 목록에 새 주소를 넣었다(옛 주소의 키와 같음을 확인).
+- 남은 것: 와이파이 주소를 KT 공유기에 예약, PC 켜기(Wake-on-LAN)가 와이파이에서 되는지 시험.
 - 유선을 빼고 옮길 때 바꿀 것(위에서 함): 위 `MATTER_MDNS_NETWORKINTERFACE`를 `wlan0`으로(브리지 다시 띄움), `smartria-neighbor`의 `IFACE=eth0`을 `wlan0`으로, Hub 화면(`hubcheck cast`)의 주소를 와이파이 주소로. 공유기에서 와이파이 주소를 고정해 두면 좋다.
 
 ## 출처

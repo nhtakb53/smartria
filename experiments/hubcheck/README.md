@@ -63,7 +63,7 @@ smartria 대시보드를 Hub에 띄운다. 주소 끝 `#t=…`에 화면 토큰�
 ```sh
 # Jetson에서. 첫 번째 화면 토큰으로 띄우고, Hub가 기본 화면으로 돌아가면 다시 띄운다
 T=$(grep ^SCREEN_TOKENS= ~/.config/smartria/smartria.env | cut -d= -f2 | cut -d, -f1)
-echo "http://172.30.1.33:8730/ui/#t=$T" | setsid nohup ~/smartria/bin/hubcheck cast -hub 172.30.1.89 -url - -keep >> ~/smartria/cast.log 2>&1 &
+echo "http://172.30.1.48:8730/ui/#t=$T" | setsid nohup ~/smartria/bin/hubcheck cast -hub 172.30.1.89 -url - -keep >> ~/smartria/cast.log 2>&1 &
 ```
 
 - `-keep`은 30초마다 Hub 상태를 본다. 기본 화면(Backdrop)일 때만 다시 띄우고, 음악이나 타이머 같은 다른 앱은 건드리지 않는다.

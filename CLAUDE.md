@@ -4,8 +4,8 @@ smartria(스마트리아)는 아파트 월패드 기기를 Google Nest Hub 음�
 
 ## 지금 상태 (2026-12-02)
 
-- **음성 1단계 동작 중.** 2026-12-02 Google Home에 브리지를 등록했고, 앱과 음성으로 조명 제어를 확인했다. Jetson(집 LAN 172.30.1.33)에서 smartria Go 서버(systemd `smartria`), Matter 브리지(Docker `smartria-matter-bridge`, `~/smartria/matter-bridge`), `smartria-neighbor`(systemd)가 부팅 때 자동으로 켜진다. 남은 일(기기 이름과 방 정리, 음성 시험)은 `docs/home-setup.md`.
-- **대시보드 화면(2026-12-06).** Jetson 서버가 `http://172.30.1.33:8730/ui/`로 화면을 내주고(집 LAN, API는 토큰), Nest Hub에는 `hubcheck cast -keep`(Jetson nohup, 재부팅하면 꺼짐)으로 띄워 둔다. 2026-12-09부터 화면은 사용자의 Codex 시안을 바탕으로 한 "보는 화면"이다: 방마다 온도와 난방 표시, 주방 환기 버튼과 타이머(타이머는 `~/.config/smartria/timers.json`에 저장), 가족 그림과 밥 주기 버튼. 조명 버튼은 없다(12-09 사용자 결정, 불은 음성으로). 밝기는 Hub 자동 밝기에 맡긴다. 1분 손대지 않으면 사진과 시계의 대기화면이 된다. 방 배치와 연결 전 기기는 Jetson `~/.config/smartria/home.json`, 화면 그림은 `~/.config/smartria/screen/`(토큰으로 `/api/art`), 대기화면 사진은 그 아래 `photos/`(`/api/photos`), 화면 토큰은 env의 `SCREEN_TOKENS`. 조명 방: 거실 1~4, 침실 5·6, 옷방 7, 컴터방 8(`docs/dashboard.md` 4절). 설계와 남은 일은 `docs/dashboard.md`.
+- **음성 1단계 동작 중.** 2026-12-02 Google Home에 브리지를 등록했고, 앱과 음성으로 조명 제어를 확인했다. Jetson(집 LAN 172.30.1.48, 2026-12-13부터 와이파이)에서 smartria Go 서버(systemd `smartria`), Matter 브리지(Docker `smartria-matter-bridge`, `~/smartria/matter-bridge`), `smartria-neighbor`(systemd)가 부팅 때 자동으로 켜진다. 남은 일(기기 이름과 방 정리, 음성 시험)은 `docs/home-setup.md`.
+- **대시보드 화면(2026-12-06).** Jetson 서버가 `http://172.30.1.48:8730/ui/`로 화면을 내주고(집 LAN, API는 토큰), Nest Hub에는 `hubcheck cast -keep`(Jetson nohup, 재부팅하면 꺼짐)으로 띄워 둔다. 2026-12-09부터 화면은 사용자의 Codex 시안을 바탕으로 한 "보는 화면"이다: 방마다 온도와 난방 표시, 주방 환기 버튼과 타이머(타이머는 `~/.config/smartria/timers.json`에 저장), 가족 그림과 밥 주기 버튼. 조명 버튼은 없다(12-09 사용자 결정, 불은 음성으로). 밝기는 Hub 자동 밝기에 맡긴다. 1분 손대지 않으면 사진과 시계의 대기화면이 된다. 방 배치와 연결 전 기기는 Jetson `~/.config/smartria/home.json`, 화면 그림은 `~/.config/smartria/screen/`(토큰으로 `/api/art`), 대기화면 사진은 그 아래 `photos/`(`/api/photos`), 화면 토큰은 env의 `SCREEN_TOKENS`. 조명 방: 거실 1~4, 침실 5·6, 옷방 7, 컴터방 8(`docs/dashboard.md` 4절). 설계와 남은 일은 `docs/dashboard.md`.
 - **온수매트(2026-12-09).** 나비엔 온수매트(블루투스 모델)를 Jetson의 USB 블루투스 동글(CSR8510, 연장선)로 켜고 끈다. Google Home에 "매트" 스위치로 보여 음성으로 쓴다. 매트 주소와 ID는 Jetson `~/.config/smartria/mate.env`. 조사와 주의점은 `docs/research/10-navien-mat.md`.
 - 집 KT 공유기가 IPv6 멀티캐스트를 막아서 `smartria-neighbor`로 Nest Hub와의 IPv6를 이어 준다(`docs/research/08-home-network.md`).
 - 설계: `docs/design.md`(음성 1단계는 6.6절). 조사와 실측: `docs/research/01~07`.
@@ -25,7 +25,7 @@ smartria(스마트리아)는 아파트 월패드 기기를 Google Nest Hub 음�
 | 장비 | 접속 | 메모 |
 |---|---|---|
 | Nest Hub 2세대 "네스트허브" | 집 LAN(DHCP, 2026-12-02부터 172.30.1.89, 전에는 .23). mDNS 이름은 `private/devices.md` | Cast 8009. KT 2.4GHz에 붙어 있다. 펌웨어 32.20260727.103.13702902(stable, 2026-12-02 최신) |
-| Jetson Xavier NX 8GB | 집 LAN(172.30.1.33, ipTIME 아래 유선). 집 PC에서 `ssh nhtakb53@172.30.1.33` | JetPack 5.1.8, Ubuntu 20.04, 계정 `nhtakb53`. 비밀번호는 집 PC의 `~/.config/smartria/jetson.txt`. SSH 키는 없고 sudo는 비밀번호가 필요하다. USB 허브에 블루투스(CSR8510)와 와이파이(RTL8188FU, DKMS 드라이버, 2026-12-13부터 172.30.1.48) 동글. `docs/research/08-home-network.md` |
+| Jetson Xavier NX 8GB | 집 LAN 와이파이(172.30.1.48, 2026-12-13 매트 가까이로 옮김, DHCP 예약 전). 전에는 유선 172.30.1.33(KT 예약). 집 PC에서 `ssh nhtakb53@172.30.1.48` | JetPack 5.1.8, Ubuntu 20.04, 계정 `nhtakb53`. 비밀번호는 집 PC의 `~/.config/smartria/jetson.txt`. SSH 키는 없고 sudo는 비밀번호가 필요하다. USB 허브에 블루투스(CSR8510)와 와이파이(RTL8188FU, DKMS 드라이버) 동글. `docs/research/08-home-network.md` |
 | 집 Windows 11 PC | 원격 데스크톱 | 작업 PC(2026-12-02부터). Go(winget), Node 24. Docker 없음 |
 
 
