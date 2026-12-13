@@ -55,7 +55,7 @@ smartria 서버가 다루는 월패드 기기(조명, 난방, 환기)를 Matter 
 | `MATTER_DISCRIMINATOR` | `3840` | 0~4095 |
 | `MATTER_PORT` | `5540` | Matter UDP 포트 |
 | `MATTER_LOG_LEVEL` | `notice` | matter.js 로그 수준(debug, info, notice, warn, error) |
-| `MATTER_MDNS_NETWORKINTERFACE` | 모든 인터페이스 | mDNS를 한 인터페이스로 묶을 때(예: `eth0`) |
+| `MATTER_MDNS_NETWORKINTERFACE` | 모든 인터페이스 | mDNS를 한 인터페이스로 묶을 때(예: `eth0`). 빈 값은 넣지 않는다(어떤 인터페이스도 고르지 못할 수 있다). Jetson은 2026-12-13부터 `eth0`(와이파이 동글을 더한 뒤) |
 
 `MATTER_`로 시작하는 다른 변수도 matter.js 설정으로 읽힌다(`MATTER_FOO_BAR` → `foo.bar`).
 
@@ -94,7 +94,7 @@ docker run --rm --network host -e MATTER_STORAGE_PATH=/ctrl -e MATTER_LOG_LEVEL=
 
 ## 실제 서버로 돌리기
 
-Jetson의 Docker(26, Ubuntu 패키지)에는 compose 플러그인이 없다. sudo 없이 사용자 폴더에 넣을 수 있다.
+Jetson의 Docker(26, Ubuntu 패키지)에는 compose 플러그인이 없다. sudo 없이 사용자 폴더에 넣을 수 있다. 지금 Jetson에는 플러그인 대신 단독 실행 파일 `~/smartria/bin/docker-compose`(v5.8.1)가 있다. 아래 `docker compose`는 그것으로 바꿔 쓴다(`~/smartria/bin/docker-compose --env-file ~/.config/smartria/smartria.env up -d --no-build`).
 
 ```sh
 mkdir -p ~/.docker/cli-plugins
