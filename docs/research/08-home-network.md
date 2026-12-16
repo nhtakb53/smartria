@@ -67,7 +67,8 @@
 - 16:42 옮기려고 끄기 전에 와이파이용으로 바꿨다: 브리지 `MATTER_MDNS_NETWORKINTERFACE`를 `wlan0`으로(eth0 판 백업 `~/smartria/backup/20261213-before-mdns-eth0/docker-compose.eth0.yml`), `smartria-neighbor`는 덧붙임 설정 `/etc/systemd/system/smartria-neighbor.service.d/iface.conf`(`IFACE=wlan0`, 유선으로 돌아가면 지운다). 그다음 `systemctl poweroff`. Hub 화면은 옮긴 뒤 와이파이 주소로 다시 띄운다.
 - 17:03 옮긴 자리에서 켰다(유선 없음). 와이파이가 스스로 붙어 172.30.1.48을 다시 받았다(신호 84, 채널 4, 절전 꺼짐 유지). Matter 브리지는 켜진 13초 뒤 Hub 구독을 받았고, `smartria-neighbor`는 wlan0에서 Hub를 찾았다. 기기 16개 모두 연결. 매트 신호는 -65dBm(전 자리 -87~-90)이고 읽기 3.0~7.1초. 17:07 사용자가 Google로 매트를 켜고(10초) 껐다(6초). Hub 화면은 `http://172.30.1.48:8730/ui/`로 다시 띄웠다. 집 PC의 SSH 호스트 키 목록에 새 주소를 넣었다(옛 주소의 키와 같음을 확인).
 - 17:29 KT 공유기 수동 IP 할당에 와이파이 MAC → 172.30.1.48을 더했다(헤드리스 크롬으로 관리 화면의 스크립트를 그대로 써서, 시험 실행으로 LAN 설정이 그대로임을 확인한 뒤). 적용하는 동안 Jetson·인터넷·Hub 구독이 끊기지 않았다.
-- 남은 것: PC 켜기(Wake-on-LAN)가 와이파이에서 되는지 시험.
+- 12-16 확인: 와이파이로 옮긴 뒤 바깥 HTTPS가 가끔 멈춘다. sHome 상태 읽기 실패가 12-06~12-12에는 0건, 12-13부터 하루 약 500건이고 모두 `TLS handshake timeout`(Go 기본 10초)이다. 그래서 브리지가 조명을 한 시간에 1~2번, 1~3분씩 오프라인으로 알린다. sHome 탓이 아니다: Jetson에서 google.com HTTPS 25번 중 4번, naver.com 25번 중 1번이 12초 안에 끝나지 않았다. 한 번은 TLS가 0.16초에 끝난 뒤 본문을 받다가 15초 멈췄다. 공유기까지 핑은 56바이트·1400바이트·8개씩 몰아 보내기 모두 0% 손실이고 신호는 -39dBm이다. TCP 재전송 타임아웃(TCPTimeouts) 3339번에 순서 어긋남(OFOQueue)은 88번뿐이라, 패킷 몇 개가 아니라 한동안 통째로 멈추는 것으로 보인다(추정). wlan0 RX dropped가 받은 패킷의 약 13%다. 블루투스 검색은 꺼져 있고(Discovering no), 실패는 하루 내내 고르게 퍼져 매트 읽기(10분 간격)와 맞지 않는다. 동글 드라이버(본선 밖 Realtek 드라이버)를 의심한다. 매트·급식기·PC 켜기는 집 안 통신이라 영향이 없다.
+- 남은 것: PC 켜기(Wake-on-LAN)가 와이파이에서 되는지 시험. 위 HTTPS 멈춤 고치기(드라이버 옵션 시험, 다른 동글, 또는 유선).
 - 유선을 빼고 옮길 때 바꿀 것(위에서 함): 위 `MATTER_MDNS_NETWORKINTERFACE`를 `wlan0`으로(브리지 다시 띄움), `smartria-neighbor`의 `IFACE=eth0`을 `wlan0`으로, Hub 화면(`hubcheck cast`)의 주소를 와이파이 주소로. 공유기에서 와이파이 주소를 고정해 두면 좋다.
 
 ## 출처
