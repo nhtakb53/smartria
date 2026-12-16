@@ -12,10 +12,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -49,20 +52,26 @@ type Client struct {
 	BaseURL  string
 	UserID   string
 	Password string
-	DeviceID string // fixed 16-hex mobileDeviceIdno
+	DeviceID string       // fixed 16-hex mobileDeviceIdno
+	Log      *slog.Logger // optional; notes requests that are tried again
 
-	http    *http.Client
-	loginMu sync.Mutex // one login at a time
-	mu      sync.Mutex // guards token, login, refused and pacing
-	token   string
-	lastReq time.Time
-	login   map[string]any
-	refused error // set once sHome refuses a login; never cleared
+	http       *http.Client
+	retryWaits []time.Duration // waits before each new try of a request that never left
+	loginMu    sync.Mutex      // one login at a time
+	mu         sync.Mutex      // guards token, login, refused and pacing
+	token      string
+	lastReq    time.Time
+	login      map[string]any
+	refused    error // set once sHome refuses a login; never cleared
 }
 
 func NewClient(userID, password, deviceID string) *Client {
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	// 정상일 때 핸드셰이크는 0.2초 안팎이다. 멈춘 연결을 10초(기본값)씩 기다리지 않고 일찍 새로 연다.
+	tr.TLSHandshakeTimeout = 5 * time.Second
 	return &Client{BaseURL: defaultBaseURL, UserID: userID, Password: password, DeviceID: deviceID,
-		http: &http.Client{Timeout: 25 * time.Second}}
+		http:       &http.Client{Timeout: 25 * time.Second, Transport: tr},
+		retryWaits: []time.Duration{time.Second, 3 * time.Second}}
 }
 
 func sha512Hex(s string) string {
@@ -91,10 +100,42 @@ func (c *Client) pace() {
 	}
 }
 
-// do sends one request with the current token. The login request goes without
+// do sends a request with the current token. The login request goes without
 // one (auth false): sHome answers 401 to a login that carries an expired token.
+//
+// A request that never left (no connection, or the TLS handshake timed out) is
+// tried again, up to len(retryWaits) more times. Since the Jetson moved to WiFi
+// (2026-12-13) its connection stalls now and then, and every failed read was a
+// TLS handshake timeout. A request that was written is not sent again here:
+// commands go out as GETs too, and the adapter checks and resends them itself.
 func (c *Client) do(ctx context.Context, method, path string, q url.Values, auth bool) (int, []byte, error) {
+	for try := 0; ; try++ {
+		status, body, sent, err := c.once(ctx, method, path, q, auth)
+		if err == nil || sent || try >= len(c.retryWaits) || ctx.Err() != nil {
+			return status, body, err
+		}
+		if c.Log != nil {
+			c.Log.Info("sHome 연결 실패, 다시 시도", "path", path, "try", try+1, "err", err)
+		}
+		if !sleep(ctx, c.retryWaits[try]) {
+			return status, body, err
+		}
+	}
+}
+
+// once sends one request. sent reports whether the request was written to a
+// connection, so the server may have acted on it.
+func (c *Client) once(ctx context.Context, method, path string, q url.Values, auth bool) (status int, body []byte, sent bool, err error) {
 	c.pace()
+	var wrote atomic.Bool
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+		WroteRequest: func(httptrace.WroteRequestInfo) { wrote.Store(true) },
+	})
+	status, body, err = c.send(ctx, method, path, q, auth)
+	return status, body, wrote.Load(), err
+}
+
+func (c *Client) send(ctx context.Context, method, path string, q url.Values, auth bool) (int, []byte, error) {
 	u := c.BaseURL + strings.TrimLeft(path, "/") + "?" + q.Encode()
 	req, err := http.NewRequestWithContext(ctx, method, u, nil)
 	if err != nil {

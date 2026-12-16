@@ -124,10 +124,13 @@ func run(envPath, cfgDir string, log *slog.Logger) error {
 	}
 	// 소스가 모두 처음 상태를 내보내기 전에는 기기 목록이 완전하지 않다고 알린다(/api/devices의 complete)
 	hub.Expect(shome.Source)
+	shomeLog := log.With("src", "shome")
+	sc := shome.NewClient(env["SHOME_ID"], env["SHOME_PW"], env["SHOME_DEVICE_ID"])
+	sc.Log = shomeLog
 	ad := &shome.Adapter{
-		C:     shome.NewClient(env["SHOME_ID"], env["SHOME_PW"], env["SHOME_DEVICE_ID"]),
+		C:     sc,
 		Hub:   hub,
-		Log:   log.With("src", "shome"),
+		Log:   shomeLog,
 		Poll:  poll,
 		Names: names,
 	}
