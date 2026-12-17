@@ -38,7 +38,7 @@ smartria(스마트리아)는 아파트 월패드 기기를 Google Nest Hub 음�
 | `deploy/smartria-neighbor.*` | Nest Hub와 IPv6 이웃을 이어 주는 서비스(root, `/usr/local/sbin/smartria-neighbor`) |
 | `sidecar/matter-bridge/` | Matter 브리지(Node, matter.js, Docker) |
 | `docs/home-setup.md` | 집에서 Google Home에 브리지를 등록하고 음성을 시험하는 순서 |
-| `private/` | 공개하지 않는 메모. git에서 제외한다 |
+| `private/` | 공개하지 않는 메모와 기기 식별자(`devices.md`). git에서 제외한다 |
 | `docs/design.md` | 설계 초안 |
 | `docs/dashboard.md` | 대시보드(Hub·태블릿·폰 화면) 설계. 근거 조사는 `docs/research/09-dashboard.md` |
 | `docs/research/` | 조사와 실측 결과 |
@@ -55,7 +55,7 @@ smartria(스마트리아)는 아파트 월패드 기기를 Google Nest Hub 음�
 
 - 시작할 때 `git pull`, 작업을 마칠 때마다 작게 커밋하고 `main`에 `git push`한다. 푸시가 거부되면 `git pull --rebase` 뒤 다시 푸시한다.
 - 무엇을 했는지는 `docs/progress.md` 맨 아래에 한 줄씩 남긴다. 형식은 `- 날짜 시각 [Windows] 한 일. 결과`.
-- 공개 저장소다. 계정, 비밀번호, 토큰, 페어링 코드, 회사 정보, 와이파이 이름, 기기 MAC 주소는 넣지 않는다. 그런 것은 집 PC의 `~/.config/smartria/`와 `private/`(git 제외)에 둔다. Mac에서 만든 `private/`와 sHome 원본 응답은 Mac에만 있다.
+- 공개 저장소다. 계정, 비밀번호, 토큰, 페어링 코드, 회사 정보, 와이파이 이름, 기기 MAC 주소와 MAC 같은 기기 식별자는 넣지 않는다. 다른 회사 앱의 내부(코드, 클래스 이름), 강아지 이름, 가족 구성·생김새, 에너지 사용량, 카메라 주소·펌웨어, 단지를 짐작할 수 있는 정보도 넣지 않는다. 그런 것은 집 PC의 `~/.config/smartria/`와 `private/`(git 제외)에 둔다. Mac에서 만든 `private/`와 sHome 원본 응답은 Mac에만 있다.
 
 ## 일하는 원칙
 
